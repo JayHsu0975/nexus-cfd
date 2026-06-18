@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexusCFD 數位工程模擬顧問 | 流場分析、熱傳模擬與標案優化</title>
+    <meta name="description" id="meta-desc" content="專精於工業設備升級與工程競標專用之 CFD 電腦模擬。提供溫度場可視化與流體力學分析，協助傳產與工程廠提高得標率、節省開模成本。">
+    <meta name="keywords" content="CFD模擬外包, 流場分析顧問, 熱傳模擬代工, 散熱設計優化, 共軛熱傳CHT, 水冷散熱模擬, 機殼通風分析, 管路壓降計算, 焚化爐標案模擬, 固流耦合FSI, 多相流模擬, Fluent工程顧問, 新竹數位模擬, 數值計算軟體, 工程競標CFD, 溫度場分析, 流線圖繪製, SNCR脫硝模擬, 環保設備升級模擬, 工業設備CFD, 半導體散熱模擬, 熱點分析HotSpot, 對流輻射熱傳, 風道均勻度, 渦輪機械流場, 數位工程模擬顧問, CFD圖表產出, 競標技術文件, 台灣CFD顧問, Computational Fluid Dynamics">
+    <meta name="theme-color" content="#0a0f1a">
+    <link rel="icon" href="images/logo.png" type="image/png">
+    <meta property="og:title" content="NexusCFD 數位工程模擬顧問">
+    <meta property="og:description" content="精準數位模擬，為您的標案與設備提供科學背書">
+    <meta property="og:type" content="website">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { blue: '#0B3E70', light: '#1A6BBA', accent: '#F59E0B', line: '#00B900' }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif'],
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'shimmer': 'shimmer 3s ease-in-out infinite',
+                        'mesh-drift': 'meshDrift 20s linear infinite',
+                        'line-grow': 'lineGrow 0.8s ease forwards',
+                    },
+                    keyframes: {
+                        float: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-12px)' } },
+                        shimmer: { '0%, 100%': { backgroundPosition: '0% 50%' }, '50%': { backgroundPosition: '100% 50%' } },
+                        meshDrift: { '0%': { transform: 'translate(0,0)' }, '100%': { transform: 'translate(40px, 40px)' } },
+                        lineGrow: { from: { width: '0' }, to: { width: '5rem' } },
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --bg-body: #0a0f1a;
+            --bg-section: #0f172a;
+            --bg-card: #1a2332;
+            --bg-card-alt: #111827;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border: #1e293b;
+            --accent: #38bdf8;
+            --nav-bg: rgba(10, 15, 26, 0.92);
+        }
+
+        /* 捲動進度條 */
+        #scroll-progress {
+            position: fixed; top: 0; left: 0; height: 2px; z-index: 60;
+            background: linear-gradient(90deg, #1A6BBA, #38bdf8, #F59E0B);
+            width: 0%; transition: width 0.1s linear;
+        }
+
+        /* 語言切換 */
+        .lang-switch {
+            display: flex; align-items: center; gap: 2px;
+            background: var(--bg-card); border-radius: 9999px; padding: 3px;
+            border: 1px solid var(--border);
+        }
+        .lang-btn {
+            padding: 5px 12px; border-radius: 9999px; font-size: 0.75rem;
+            font-weight: 600; color: var(--text-muted); transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+            cursor: pointer; border: none; background: transparent;
+        }
+        .lang-btn.active {
+            background: #1A6BBA; color: white;
+            box-shadow: 0 2px 8px rgba(26,107,186,0.4);
+        }
+
+        /* 語言切換淡入 */
+        [data-i18n], [data-i18n-html] {
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+        body.lang-switching [data-i18n],
+        body.lang-switching [data-i18n-html] {
+            opacity: 0; transform: translateY(4px);
+        }
+
+        /* 捲動顯示 */
+        .reveal { opacity: 0; transform: translateY(32px); transition: opacity 0.7s ease, transform 0.7s ease; }
+        .reveal.visible { opacity: 1; transform: translateY(0); }
+        .reveal-left { opacity: 0; transform: translateX(-40px); transition: opacity 0.7s ease, transform 0.7s ease; }
+        .reveal-left.visible { opacity: 1; transform: translateX(0); }
+        .reveal-right { opacity: 0; transform: translateX(40px); transition: opacity 0.7s ease, transform 0.7s ease; }
+        .reveal-right.visible { opacity: 1; transform: translateX(0); }
+
+        /* Hero */
+        .hero-bg {
+            background: linear-gradient(-45deg, #0f172a, #0B3E70, #1A6BBA, #0f172a);
+            background-size: 400% 400%;
+            animation: gradient 12s ease infinite;
+        }
+        @keyframes gradient {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        /* 動態網格 */
+        .mesh-overlay {
+            position: absolute; inset: 0; opacity: 0.12; pointer-events: none;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.08) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.08) 1px, transparent 1px);
+            background-size: 48px 48px;
+            animation: meshDrift 20s linear infinite;
+        }
+
+        /* 光暈 orb */
+        .glow-orb {
+            position: absolute; border-radius: 50%; filter: blur(80px);
+            pointer-events: none; animation: float 8s ease-in-out infinite;
+        }
+
+        /* 漸層文字 shimmer */
+        .text-shimmer {
+            background: linear-gradient(90deg, #93c5fd, #5eead4, #93c5fd, #5eead4);
+            background-size: 300% 100%;
+            -webkit-background-clip: text; background-clip: text;
+            color: transparent;
+            animation: shimmer 4s ease-in-out infinite;
+        }
+
+        .particle { position: absolute; border-radius: 50%; pointer-events: none; opacity: 0.35; }
+
+        /* 磁吸按鈕 */
+        .magnetic-btn { transition: transform 0.2s cubic-bezier(0.4,0,0.2,1), box-shadow 0.3s ease; }
+        .magnetic-btn:hover { box-shadow: 0 8px 30px rgba(0,185,0,0.35); }
+
+        /* 服務項目：下拉展開手風琴 */
+        .service-accordion { display: flex; flex-direction: column; gap: 0; }
+        .service-accordion-item {
+            border-bottom: 1px solid rgba(51,65,85,0.6);
+            transition: background 0.4s ease;
+        }
+        .service-accordion-item:first-child { border-top: 1px solid rgba(51,65,85,0.6); }
+        .service-accordion-item.active { background: rgba(15,23,42,0.5); }
+        .service-accordion-trigger {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: clamp(1rem, 2vw, 1.5rem);
+            padding: clamp(1.5rem, 3vw, 2.25rem) clamp(1rem, 2vw, 1.5rem);
+            background: none;
+            border: none;
+            cursor: pointer;
+            text-align: left;
+            color: inherit;
+        }
+        .service-accordion-trigger:hover .service-accordion-title { color: #38bdf8; }
+        .service-icon {
+            flex-shrink: 0;
+            width: clamp(3.5rem, 5vw, 5rem);
+            height: clamp(3.5rem, 5vw, 5rem);
+            border-radius: 1rem;
+            display: flex; align-items: center; justify-content: center;
+            font-size: clamp(1.5rem, 2.5vw, 2.25rem);
+        }
+        .service-accordion-title {
+            flex: 1;
+            font-size: clamp(1.35rem, 2.5vw, 2rem);
+            font-weight: 800;
+            line-height: 1.3;
+            color: #f1f5f9;
+            transition: color 0.3s ease;
+        }
+        .service-accordion-chevron {
+            flex-shrink: 0;
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 50%;
+            background: rgba(56,189,248,0.1);
+            color: #38bdf8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            transition: transform 0.45s cubic-bezier(0.4,0,0.2,1), background 0.3s ease;
+        }
+        .service-accordion-item.active .service-accordion-chevron {
+            transform: rotate(180deg);
+            background: rgba(56,189,248,0.2);
+        }
+        .service-accordion-panel {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.55s cubic-bezier(0.4,0,0.2,1), opacity 0.4s ease;
+            opacity: 0;
+        }
+        .service-accordion-item.active .service-accordion-panel {
+            opacity: 1;
+        }
+        .service-accordion-panel-inner {
+            padding: 0 clamp(1rem, 2vw, 1.5rem) clamp(1.75rem, 3vw, 2.5rem);
+            padding-left: calc(clamp(1rem, 2vw, 1.5rem) + clamp(3.5rem, 5vw, 5rem) + clamp(1rem, 2vw, 1.5rem));
+        }
+        @media (max-width: 640px) {
+            .service-accordion-panel-inner { padding-left: clamp(1rem, 2vw, 1.5rem); }
+        }
+        .service-accordion-hint {
+            text-align: center;
+            color: #64748b;
+            font-size: 0.9rem;
+            margin-top: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .service-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+        }
+        .service-list li {
+            position: relative;
+            padding-left: 1.35rem;
+            font-size: clamp(1rem, 1.35vw, 1.15rem);
+            line-height: 1.55;
+            color: #94a3b8;
+        }
+        .service-list li::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0.55em;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #38bdf8;
+            box-shadow: 0 0 8px rgba(56,189,248,0.6);
+        }
+        .service-list--thermal li::before { background: #f87171; box-shadow: 0 0 8px rgba(248,113,113,0.5); }
+        .service-list--flow li::before { background: #2dd4bf; box-shadow: 0 0 8px rgba(45,212,191,0.5); }
+        .service-list--mentoring li::before { background: #a78bfa; box-shadow: 0 0 8px rgba(167,139,250,0.5); }
+
+        /* 圖片展示 */
+        .img-showcase { transition: transform 0.4s ease, box-shadow 0.4s ease; }
+        .img-showcase:hover { transform: translateY(-4px) scale(1.01); box-shadow: 0 20px 40px rgba(0,0,0,0.12); }
+        .img-showcase img { transition: transform 0.6s ease; }
+        .img-showcase:hover img { transform: scale(1.05); }
+
+        .nav-logo { height: 44px; width: auto; }
+        @media (min-width: 768px) { .nav-logo { height: 52px; } }
+
+        /* 標題底線動畫 */
+        .title-line { width: 0; height: 4px; background: #1A6BBA; border-radius: 4px; margin: 0 auto; }
+        .title-line.visible { animation: lineGrow 0.8s ease forwards; }
+
+        /* Hero 圖片視差框 */
+        .hero-img-frame {
+            position: relative; border-radius: 1rem; overflow: hidden;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.35);
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+        .hero-img-frame::after {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(135deg, rgba(26,107,186,0.15), transparent 60%);
+            pointer-events: none;
+        }
+
+        /* 統計數字 */
+        .stat-item { position: relative; }
+        .stat-item::after {
+            content: ''; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+            width: 24px; height: 2px; background: #1A6BBA; opacity: 0; transition: opacity 0.4s;
+        }
+        .stat-item:hover::after { opacity: 1; }
+
+        #mobile-menu { max-height: 0; overflow: hidden; transition: max-height 0.35s ease, opacity 0.35s ease; opacity: 0; }
+        #mobile-menu.open { max-height: 400px; opacity: 1; }
+
+        .nav-scrolled {
+            background: var(--nav-bg) !important;
+            backdrop-filter: blur(16px);
+            box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .fab-line { animation: float 4s ease-in-out infinite; }
+
+        /* ===== 成果展示：滿版圖 + 文字疊加 ===== */
+        .scroll-showcase { position: relative; background: #050a12; }
+        .showcase-header {
+            text-align: center;
+            padding: 3rem 1.5rem 1rem;
+        }
+        .showcase-header h3 {
+            font-size: clamp(1.5rem, 3vw, 2rem);
+            font-weight: 800;
+            color: #f1f5f9;
+        }
+        .showcase-nav-fixed {
+            position: fixed;
+            left: clamp(1rem, 2.5vw, 1.75rem);
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 35;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.75rem;
+            transition: opacity 0.35s ease;
+        }
+        .showcase-nav-dot {
+            width: 10px; height: 10px; border-radius: 50%;
+            background: rgba(148,163,184,0.4);
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: all 0.35s ease;
+            padding: 0;
+        }
+        .showcase-nav-dot.active {
+            background: #38bdf8;
+            transform: scale(1.4);
+            box-shadow: 0 0 16px rgba(56,189,248,0.6);
+        }
+        .showcase-nav-dot:hover { background: #38bdf8; }
+        .showcase-progress-v {
+            width: 2px; height: 48px;
+            background: rgba(148,163,184,0.2);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-bottom: 0.5rem;
+        }
+        .showcase-progress-v-bar {
+            width: 100%; height: 33%;
+            background: linear-gradient(180deg, #38bdf8, #1A6BBA);
+            border-radius: 2px;
+            transition: height 0.5s ease;
+        }
+        .showcase-panel {
+            position: relative;
+            min-height: calc(100vh - 5rem);
+            display: flex;
+            align-items: stretch;
+            padding: 0.75rem clamp(0.75rem, 2vw, 1.5rem) 1.5rem;
+        }
+        .showcase-stage {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            min-height: calc(100vh - 8rem);
+            border-radius: 1.25rem;
+            overflow: hidden;
+            background: #0f172a;
+            border: 1px solid rgba(56,189,248,0.12);
+            box-shadow: 0 40px 80px rgba(0,0,0,0.5);
+            transition: opacity 0.6s ease, transform 0.6s ease;
+        }
+        .showcase-panel.in-view .showcase-stage {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .showcase-panel:not(.in-view) .showcase-stage {
+            opacity: 0.45;
+            transform: scale(0.98);
+        }
+        .showcase-stage img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            object-position: center;
+            padding: clamp(0.5rem, 1.5vw, 1rem);
+            background: linear-gradient(145deg, #0c1220 0%, #1a2332 100%);
+        }
+        .showcase-stage-gradient {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                95deg,
+                rgba(5,10,18,0.88) 0%,
+                rgba(5,10,18,0.55) 35%,
+                transparent 65%
+            );
+            pointer-events: none;
+        }
+        .showcase-stage-gradient-bottom {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(5,10,18,0.85) 0%, rgba(5,10,18,0.3) 35%, transparent 55%);
+            pointer-events: none;
+        }
+        .showcase-caption {
+            position: absolute;
+            left: clamp(1.5rem, 5vw, 4rem);
+            bottom: clamp(2rem, 6vw, 4.5rem);
+            max-width: min(680px, 90%);
+            z-index: 2;
+            padding: 0;
+            background: none;
+            border: none;
+            box-shadow: none;
+        }
+        .showcase-caption .step-num {
+            display: block;
+            font-size: clamp(0.9rem, 1.5vw, 1.1rem);
+            font-weight: 800;
+            letter-spacing: 0.25em;
+            color: #38bdf8;
+            margin-bottom: 0.85rem;
+            text-shadow: 0 2px 20px rgba(0,0,0,0.8);
+        }
+        .showcase-caption h4 {
+            font-size: clamp(1.75rem, 4vw, 3rem);
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1.2;
+            margin-bottom: 0.65rem;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.9), 0 4px 24px rgba(0,0,0,0.6);
+        }
+        .showcase-caption p {
+            font-size: clamp(1.1rem, 2vw, 1.5rem);
+            color: #e2e8f0;
+            line-height: 1.55;
+            font-weight: 400;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.9), 0 4px 20px rgba(0,0,0,0.5);
+        }
+        .showcase-scroll-hint {
+            text-align: center;
+            padding: 0.5rem 0 2rem;
+            color: #64748b;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        /* 區段導覽點 */
+        #section-dots {
+            position: fixed; right: 1.25rem; top: 50%; transform: translateY(-50%);
+            z-index: 40; display: none; flex-direction: column; gap: 0.75rem;
+        }
+        @media (min-width: 1024px) { #section-dots { display: flex; } }
+        .section-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: #475569; border: none; cursor: pointer;
+            transition: all 0.35s cubic-bezier(0.4,0,0.2,1); padding: 0;
+        }
+        .section-dot.active { background: #1A6BBA; transform: scale(1.5); box-shadow: 0 0 12px rgba(26,107,186,0.5); }
+        .section-dot:hover { background: #1A6BBA; }
+
+        /* 區段背景過渡 */
+        .section-bg-transition { transition: background-color 0.6s ease; }
+
+        /* GSAP 3D 卡片 */
+        #services .grid { perspective: 1200px; }
+        .gsap-service { transform-style: preserve-3d; }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+            .reveal, .reveal-left, .reveal-right { opacity: 1; transform: none; }
+        }
+    </style>
+</head>
+<body class="bg-[#0a0f1a] text-slate-100 font-sans antialiased">
+
+    <div id="scroll-progress" aria-hidden="true"></div>
+
+    <!-- 區段導覽點 -->
+    <nav id="section-dots" aria-label="Section navigation">
+        <button class="section-dot active" data-target="#hero" aria-label="Home"></button>
+        <button class="section-dot" data-target="#stats" aria-label="Stats"></button>
+        <button class="section-dot" data-target="#services" aria-label="Services"></button>
+        <button class="section-dot" data-target="#scroll-showcase" aria-label="Showcase"></button>
+        <button class="section-dot" data-target="#about" aria-label="About"></button>
+        <button class="section-dot" data-target="#contact" aria-label="Contact"></button>
+    </nav>
+
+    <!-- 導覽列 -->
+    <nav id="navbar" class="fixed w-full bg-[#0a0f1a]/90 border-b border-slate-800 z-50 transition-all duration-300">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16 md:h-20">
+                <a href="#" class="flex items-center gap-2">
+                    <img src="images/logo.png" alt="NexusCFD Logo" class="nav-logo">
+                    <span class="text-lg md:text-xl font-extrabold text-slate-100 tracking-wide hidden sm:inline">NexusCFD</span>
+                </a>
+
+                <div class="hidden md:flex items-center gap-6">
+                    <a href="#services" class="nav-link text-slate-300 hover:text-cyan-400 font-medium transition-colors" data-i18n="nav.services">服務項目</a>
+                    <a href="#about" class="nav-link text-slate-300 hover:text-cyan-400 font-medium transition-colors" data-i18n="nav.about">核心優勢</a>
+
+                    <div class="lang-switch" role="group" aria-label="Language">
+                        <button class="lang-btn active" data-lang="zh" aria-pressed="true">中文</button>
+                        <button class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+                    </div>
+
+                    <a href="#contact" class="magnetic-btn bg-brand-line text-white px-5 py-2.5 rounded-full font-bold hover:bg-green-600 transition-all shadow-lg flex items-center">
+                        <i class="fab fa-line text-xl mr-2"></i><span data-i18n="nav.contact">加 LINE 諮詢</span>
+                    </a>
+                </div>
+
+                <div class="flex md:hidden items-center gap-3">
+                    <div class="lang-switch" role="group" aria-label="Language">
+                        <button class="lang-btn active" data-lang="zh" aria-pressed="true">中</button>
+                        <button class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+                    </div>
+                    <button id="menu-btn" class="p-2 rounded-lg text-slate-200 hover:bg-slate-800 transition" aria-label="Menu" aria-expanded="false">
+                        <i id="menu-icon" class="fa-solid fa-bars text-2xl"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="mobile-menu" class="md:hidden border-t border-slate-800">
+                <div class="py-4 space-y-3">
+                    <a href="#services" class="mobile-link block px-4 py-3 text-slate-300 hover:bg-slate-800 rounded-lg font-medium" data-i18n="nav.services">服務項目</a>
+                    <a href="#about" class="mobile-link block px-4 py-3 text-slate-300 hover:bg-slate-800 rounded-lg font-medium" data-i18n="nav.about">核心優勢</a>
+                    <a href="#contact" class="mobile-link block mx-4 py-3 bg-brand-line text-white text-center rounded-full font-bold hover:bg-green-600">
+                        <i class="fab fa-line mr-2"></i><span data-i18n="nav.contact">加 LINE 諮詢</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <section id="hero" class="relative pt-28 pb-20 md:pt-32 md:pb-24 hero-bg text-white overflow-hidden">
+        <div class="mesh-overlay" aria-hidden="true"></div>
+        <div class="glow-orb w-64 h-64 bg-blue-500/30 top-10 right-10" aria-hidden="true"></div>
+        <div class="glow-orb w-48 h-48 bg-teal-400/20 bottom-20 left-10" style="animation-delay:-3s" aria-hidden="true"></div>
+        <div id="particles" class="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true"></div>
+
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center relative z-10">
+            <div id="hero-content" class="md:w-1/2 pr-0 md:pr-10 mb-10 md:mb-0 reveal-left">
+                <span class="inline-block bg-white/10 border border-white/20 text-blue-200 text-sm font-medium px-4 py-1.5 rounded-full mb-6 backdrop-blur-sm">
+                    <i class="fa-solid fa-flask mr-1"></i><span data-i18n="hero.badge">數值計算軟體專業 CFD 顧問</span>
+                </span>
+                <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight mb-6">
+                    <span data-i18n="hero.title1">精準數位模擬</span><br>
+                    <span class="text-shimmer" data-i18n="hero.title2">為您的標案與設備提供科學背書</span>
+                </h1>
+                <p class="text-base sm:text-lg md:text-xl text-slate-300 mb-8 leading-relaxed" data-i18n="hero.desc">
+                    將看不見的熱傳與流場，轉化為競標書上最具公信力的視覺化圖表。拒絕盲目開模試錯，以數值計算軟體進行數位驗證，提早鎖定最佳設計，為您省下百萬成本與寶貴工期。
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4">
+                    <a href="#contact" class="magnetic-btn bg-brand-line hover:bg-green-600 text-white text-center font-bold text-lg py-4 px-8 rounded-lg shadow-xl transition-all flex items-center justify-center">
+                        <i class="fab fa-line text-2xl mr-2"></i><span data-i18n="hero.cta1">免費評估專案</span>
+                    </a>
+                    <a href="#services" class="magnetic-btn bg-white/10 hover:bg-white/20 border border-white/30 text-white text-center font-bold text-lg py-4 px-8 rounded-lg transition-all backdrop-blur-sm">
+                        <span data-i18n="hero.cta2">了解服務項目</span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="md:w-1/2 w-full reveal-right" id="hero-visual">
+                <div class="hero-img-frame">
+                    <img src="images/thermal-simulation.png" alt="Static Temperature Simulation" data-i18n-alt="hero.imgAlt" class="w-full h-auto object-cover aspect-video">
+                </div>
+                <p class="text-center text-blue-200/80 text-xs sm:text-sm mt-3" data-i18n="hero.imgCaption">靜態溫度場模擬 · 熱點辨識與散熱分析</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- 數據亮點 -->
+    <section id="stats" class="py-12 bg-[#0f172a] border-b border-slate-800 section-bg-transition">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8 text-center">
+                <div class="stat-item gsap-stat">
+                    <div class="text-3xl md:text-4xl font-extrabold text-cyan-400 counter" data-target="100">0</div>
+                    <div class="text-slate-400 text-sm mt-1" data-i18n="stats.s1">% 業界標準求解器</div>
+                </div>
+                <div class="stat-item gsap-stat">
+                    <div class="text-3xl md:text-4xl font-extrabold text-blue-400">R&D</div>
+                    <div class="text-slate-400 text-sm mt-1" data-i18n="stats.s2">頂尖半導體廠商合作專案</div>
+                </div>
+                <div class="stat-item gsap-stat">
+                    <div class="text-3xl md:text-4xl font-extrabold text-amber-400 counter" data-target="4">0</div>
+                    <div class="text-slate-400 text-sm mt-1" data-i18n="stats.s3">大核心服務領域</div>
+                </div>
+                <div class="stat-item gsap-stat">
+                    <div class="text-3xl md:text-4xl font-extrabold text-cyan-400">24h</div>
+                    <div class="text-slate-400 text-sm mt-1" data-i18n="stats.s4">LINE 快速回覆</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 服務項目 -->
+    <section id="services" class="py-20 md:py-28 bg-[#0a0f1a] section-bg-transition">
+        <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
+            <div id="services-header" class="text-center mb-14 md:mb-20">
+                <h2 class="text-3xl sm:text-4xl md:text-5xl font-extrabold text-slate-100 mb-5" data-i18n="services.title">專為工程與製造業打造的解決方案</h2>
+                <div class="title-line visible" style="width:5rem;height:4px;"></div>
+            </div>
+
+            <div class="service-accordion" id="service-accordion">
+                <div class="service-accordion-item active" data-step="0">
+                    <button type="button" class="service-accordion-trigger" aria-expanded="true">
+                        <div class="service-icon bg-blue-900/40 text-cyan-400">
+                            <i class="fa-solid fa-file-contract"></i>
+                        </div>
+                        <span class="service-accordion-title" data-i18n="services.s1.title">工程競標 CFD 圖表產出</span>
+                        <span class="service-accordion-chevron"><i class="fa-solid fa-chevron-down"></i></span>
+                    </button>
+                    <div class="service-accordion-panel">
+                        <div class="service-accordion-panel-inner">
+                            <ul class="service-list" data-i18n-html="services.s1.items">
+                                <li>大型工程標案與環保設備升級專案</li>
+                                <li>高解析度溫度場、氣流速度流線圖</li>
+                                <li>將數值轉化為評委能一眼看懂的科學背書</li>
+                                <li>大幅提升競標勝率</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="service-accordion-item" data-step="1">
+                    <button type="button" class="service-accordion-trigger" aria-expanded="false">
+                        <div class="service-icon bg-red-900/30 text-red-400">
+                            <i class="fa-solid fa-temperature-arrow-up"></i>
+                        </div>
+                        <span class="service-accordion-title" data-i18n="services.s2.title">熱傳分析與散熱最佳化</span>
+                        <span class="service-accordion-chevron"><i class="fa-solid fa-chevron-down"></i></span>
+                    </button>
+                    <div class="service-accordion-panel">
+                        <div class="service-accordion-panel-inner">
+                            <ul class="service-list service-list--thermal" data-i18n-html="services.s2.items">
+                                <li>熱傳導、熱對流與熱輻射精密模擬</li>
+                                <li>Hot Spot 過熱熱點辨識</li>
+                                <li>散熱鰭片、水冷/氣冷通道設計建議</li>
+                                <li>以數據驅動的散熱最佳化方案</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="service-accordion-item" data-step="2">
+                    <button type="button" class="service-accordion-trigger" aria-expanded="false">
+                        <div class="service-icon bg-teal-900/30 text-teal-400">
+                            <i class="fa-solid fa-wind"></i>
+                        </div>
+                        <span class="service-accordion-title" data-i18n="services.s3.title">流體力學與管路流場設計</span>
+                        <span class="service-accordion-chevron"><i class="fa-solid fa-chevron-down"></i></span>
+                    </button>
+                    <div class="service-accordion-panel">
+                        <div class="service-accordion-panel-inner">
+                            <ul class="service-list service-list--flow" data-i18n-html="services.s3.items">
+                                <li>管路壓降與風道均勻度分析</li>
+                                <li>多相流混合效率評估</li>
+                                <li>提早發現渦流區與設計死角</li>
+                                <li>降低幫浦耗能、提升系統運轉效率</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="service-accordion-item" data-step="3">
+                    <button type="button" class="service-accordion-trigger" aria-expanded="false">
+                        <div class="service-icon bg-violet-900/30 text-violet-400">
+                            <i class="fa-solid fa-people-group"></i>
+                        </div>
+                        <span class="service-accordion-title" data-i18n="services.s4.title">企業 CFD 實戰陪跑與研發導入</span>
+                        <span class="service-accordion-chevron"><i class="fa-solid fa-chevron-down"></i></span>
+                    </button>
+                    <div class="service-accordion-panel">
+                        <div class="service-accordion-panel-inner">
+                            <ul class="service-list service-list--mentoring" data-i18n-html="services.s4.items">
+                                <li>以卡關專案或投標案為教材，客製化團隊陪跑</li>
+                                <li>真實機台 CAD 幾何前處理與高品質網格劃分</li>
+                                <li>運算發散除錯、紊流模型與收斂策略實戰突破</li>
+                                <li>建立研發 SOP，產出可直接用於競標的分析圖表</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p class="service-accordion-hint">
+                <i class="fa-solid fa-hand-pointer"></i>
+                <span data-i18n="services.accordionHint">點擊標題展開詳細服務內容</span>
+            </p>
+
+            <!-- 模擬成果展示（手機版網格） -->
+            <div class="mt-16 md:mt-20 reveal md:hidden">
+                <h3 class="text-xl font-bold text-slate-100 text-center mb-8" data-i18n="gallery.title">模擬成果展示</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                    <figure class="img-showcase rounded-xl overflow-hidden border border-slate-700 shadow-md bg-slate-900">
+                        <img src="images/thermal-simulation.png" alt="" data-i18n-alt="gallery.g1.alt" class="w-full h-48 sm:h-40 object-cover object-center">
+                        <figcaption class="p-4 text-sm text-slate-400">
+                            <strong class="text-slate-100" data-i18n="gallery.g1.title">熱傳溫度場分析</strong><br>
+                            <span data-i18n="gallery.g1.desc">靜態溫度分佈與熱點辨識</span>
+                        </figcaption>
+                    </figure>
+                    <figure class="img-showcase rounded-xl overflow-hidden border border-slate-700 shadow-md bg-slate-900">
+                        <img src="images/turbomachinery.png" alt="" data-i18n-alt="gallery.g2.alt" class="w-full h-48 sm:h-40 object-cover object-center">
+                        <figcaption class="p-4 text-sm text-slate-400">
+                            <strong class="text-slate-100" data-i18n="gallery.g2.title">渦輪機械流場設計</strong><br>
+                            <span data-i18n="gallery.g2.desc">葉輪與流道幾何最佳化</span>
+                        </figcaption>
+                    </figure>
+                    <figure class="img-showcase rounded-xl overflow-hidden border border-slate-700 shadow-md bg-slate-900">
+                        <img src="images/surface-fit.png" alt="" data-i18n-alt="gallery.g3.alt" class="w-full h-48 sm:h-40 object-cover object-center">
+                        <figcaption class="p-4 text-sm text-slate-400">
+                            <strong class="text-slate-100" data-i18n="gallery.g3.title">數值曲面擬合</strong><br>
+                            <span data-i18n="gallery.g3.desc">實驗數據與理論模型整合</span>
+                        </figcaption>
+                    </figure>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 模擬成果展示（桌面版：滿版圖 + 文字疊加） -->
+    <section id="scroll-showcase" class="scroll-showcase hidden md:block section-bg-transition">
+        <div class="showcase-header">
+            <h3 data-i18n="gallery.title">模擬成果展示</h3>
+        </div>
+
+        <!-- 右側固定步驟導覽 -->
+        <div class="showcase-nav-fixed" id="showcase-nav" aria-label="Showcase steps">
+            <div class="showcase-progress-v"><div class="showcase-progress-v-bar" id="showcase-bar"></div></div>
+            <button class="showcase-nav-dot active" data-step="0" aria-label="Step 1"></button>
+            <button class="showcase-nav-dot" data-step="1" aria-label="Step 2"></button>
+            <button class="showcase-nav-dot" data-step="2" aria-label="Step 3"></button>
+        </div>
+
+        <div id="showcase-panels">
+            <div class="showcase-panel in-view" data-step="0" id="showcase-panel-0">
+                <div class="showcase-stage">
+                    <img src="images/thermal-simulation.png" alt="" data-i18n-alt="gallery.g1.alt">
+                    <div class="showcase-stage-gradient" aria-hidden="true"></div>
+                    <div class="showcase-stage-gradient-bottom" aria-hidden="true"></div>
+                    <div class="showcase-caption">
+                        <span class="step-num">01</span>
+                        <h4 data-i18n="gallery.g1.title">熱傳溫度場分析</h4>
+                        <p data-i18n="gallery.g1.desc">靜態溫度分佈與熱點辨識</p>
+                    </div>
+                </div>
+            </div>
+            <div class="showcase-panel" data-step="1" id="showcase-panel-1">
+                <div class="showcase-stage">
+                    <img src="images/turbomachinery.png" alt="" data-i18n-alt="gallery.g2.alt">
+                    <div class="showcase-stage-gradient" aria-hidden="true"></div>
+                    <div class="showcase-stage-gradient-bottom" aria-hidden="true"></div>
+                    <div class="showcase-caption">
+                        <span class="step-num">02</span>
+                        <h4 data-i18n="gallery.g2.title">渦輪機械流場設計</h4>
+                        <p data-i18n="gallery.g2.desc">葉輪與流道幾何最佳化</p>
+                    </div>
+                </div>
+            </div>
+            <div class="showcase-panel" data-step="2" id="showcase-panel-2">
+                <div class="showcase-stage">
+                    <img src="images/surface-fit.png" alt="" data-i18n-alt="gallery.g3.alt">
+                    <div class="showcase-stage-gradient" aria-hidden="true"></div>
+                    <div class="showcase-stage-gradient-bottom" aria-hidden="true"></div>
+                    <div class="showcase-caption">
+                        <span class="step-num">03</span>
+                        <h4 data-i18n="gallery.g3.title">數值曲面擬合</h4>
+                        <p data-i18n="gallery.g3.desc">實驗數據與理論模型整合</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <p class="showcase-scroll-hint">
+            <i class="fa-solid fa-chevron-down animate-bounce"></i>
+            <span data-i18n="gallery.scrollHint">向下捲動切換成果</span>
+        </p>
+    </section>
+
+    <!-- 核心優勢 -->
+    <section id="about" class="py-16 md:py-20 bg-[#0f172a] section-bg-transition">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center">
+            <div id="about-text" class="md:w-1/2 mb-10 md:mb-0 md:pr-12">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-100 mb-6" data-i18n="about.title">頂尖學術底蘊 ✕ 半導體級實戰經驗</h2>
+                <p class="text-slate-300 text-base sm:text-lg mb-6 leading-relaxed" data-i18n-html="about.intro">具備<strong class="text-cyan-400">國立陽明交通大學機械工程</strong>之嚴謹學術背景，不僅熟悉基礎流體力學與熱傳學方程式，更擁有參與<strong class="text-cyan-400">頂尖半導體廠商合作專案</strong>之實戰履歷。</p>
+                <ul class="space-y-4">
+                    <li class="flex items-start">
+                        <i class="fa-solid fa-circle-check text-cyan-400 mt-1 mr-3 flex-shrink-0"></i>
+                        <span class="text-slate-300 text-sm sm:text-base" data-i18n-html="about.li1"><strong>高階模擬能力：</strong>熟稔晶圓探針等級之精密熱傳模擬。</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fa-solid fa-circle-check text-cyan-400 mt-1 mr-3 flex-shrink-0"></i>
+                        <span class="text-slate-300 text-sm sm:text-base" data-i18n-html="about.li2"><strong>系統優化經驗：</strong>具備 PID 控制迴路最佳化等跨領域整合能力。</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fa-solid fa-circle-check text-cyan-400 mt-1 mr-3 flex-shrink-0"></i>
+                        <span class="text-slate-300 text-sm sm:text-base" data-i18n-html="about.li3"><strong>業界標準對焦：</strong>採用業界標準數值計算軟體求解器，確保分析數據具備最高公信力。</span>
+                    </li>
+                </ul>
+            </div>
+            <div class="md:w-1/2 space-y-6">
+                <div id="about-image" class="rounded-xl overflow-hidden shadow-xl border border-slate-700 img-showcase">
+                    <img src="images/turbomachinery.png" alt="" data-i18n-alt="about.imgAlt" class="w-full h-auto">
+                </div>
+                <div id="about-box" class="bg-slate-900 p-6 md:p-8 border-t-4 border-cyan-500 shadow-xl rounded-xl border border-slate-700">
+                    <h3 class="text-lg sm:text-xl font-bold mb-4 text-center text-slate-100" data-i18n="about.box.title">為什麼傳產需要更高標準的模擬技術？</h3>
+                    <p class="text-slate-400 mb-4 italic text-sm sm:text-base" data-i18n="about.box.quote">「傳統的設計調整往往依賴經驗與反覆試錯，在緊迫的專案時程下，每一次修改都可能帶來可觀的成本與工期風險。」</p>
+                    <p class="text-slate-300 text-sm sm:text-base" data-i18n="about.box.desc">將半導體產業在散熱與流場上的嚴謹模擬方法，導入各類工業設備與工程專案，能以可視化的溫度場、流線圖與數據報告取代口說經驗，讓您的設計在投標、審查與驗收階段更具說服力，也更能提早發現問題、降低重工風險。</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 聯絡我們 -->
+    <section id="contact" class="py-16 md:py-24 bg-gradient-to-br from-[#0B3E70] to-[#0a1628] text-white text-center relative overflow-hidden section-bg-transition">
+        <div class="mesh-overlay opacity-5" aria-hidden="true"></div>
+        <div id="contact-content" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold mb-6" data-i18n="contact.title">遇到棘手的流場或散熱問題？</h2>
+            <p class="text-base sm:text-xl text-blue-200 mb-10 leading-relaxed" data-i18n-html="contact.desc">無需提供完整設計，只要有初步尺寸與操作參數，即可進行評估。<br class="hidden sm:inline">歡迎加入 LINE 官方帳號，直接與顧問對焦技術需求。</p>
+
+            <div class="flex flex-col sm:flex-row justify-center items-stretch sm:items-center gap-4 sm:gap-6">
+                <a href="https://lin.ee/nPK46cR" target="_blank" rel="noopener noreferrer"
+                   class="magnetic-btn bg-brand-line hover:bg-green-600 px-8 sm:px-10 py-5 rounded-xl shadow-2xl flex items-center justify-center transform hover:-translate-y-1 transition-all duration-300">
+                    <i class="fab fa-line text-3xl sm:text-4xl mr-4"></i>
+                    <div class="text-left">
+                        <span class="block text-sm font-medium text-green-100" data-i18n="contact.line.label">加 LINE 官方帳號對談</span>
+                        <span class="block text-xl sm:text-2xl font-bold">@039mimrn</span>
+                    </div>
+                </a>
+                <a href="mailto:nexuscfdwork@gmail.com"
+                   class="magnetic-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 px-8 sm:px-10 py-5 rounded-xl shadow-xl flex items-center justify-center transform hover:-translate-y-1 transition-all duration-300">
+                    <i class="fa-solid fa-envelope text-2xl sm:text-3xl mr-4 text-blue-300"></i>
+                    <div class="text-left">
+                        <span class="block text-sm font-medium text-slate-400" data-i18n="contact.email.label">寄送檔案或圖紙至</span>
+                        <span class="block text-base sm:text-lg font-bold break-all">nexuscfdwork@gmail.com</span>
+                    </div>
+                </a>
+            </div>
+            <p class="mt-8 text-sm text-blue-300 opacity-80">
+                <i class="fa-solid fa-lock mr-1"></i><span data-i18n="contact.privacy">我們嚴格遵守商業機密規範，所有諮詢內容與圖紙皆受保密承諾。</span>
+            </p>
+        </div>
+    </section>
+
+    <footer class="bg-black text-slate-500 py-8 text-center border-t border-slate-800">
+        <img src="images/logo.png" alt="NexusCFD" class="h-12 mx-auto mb-4 opacity-90">
+        <p class="text-sm" data-i18n="footer.copy">&copy; 2026 NexusCFD 數位工程模擬顧問. All rights reserved.</p>
+    </footer>
+
+    <a href="https://lin.ee/nPK46cR" target="_blank" rel="noopener noreferrer"
+       class="md:hidden fixed bottom-6 right-6 z-50 bg-brand-line text-white w-14 h-14 rounded-full shadow-2xl flex items-center justify-center fab-line hover:bg-green-600 transition"
+       data-i18n-aria="nav.contact" aria-label="加 LINE 諮詢">
+        <i class="fab fa-line text-3xl"></i>
+    </a>
+
+    <script>
+        // ===== i18n 翻譯 =====
+        const translations = {
+            zh: {
+                'meta.title': 'NexusCFD 數位工程模擬顧問 | 流場分析、熱傳模擬與標案優化',
+                'meta.desc': '專精於工業設備升級與工程競標專用之 CFD 電腦模擬。提供溫度場可視化與流體力學分析，協助傳產與工程廠提高得標率、節省開模成本。',
+                'nav.services': '服務項目',
+                'nav.about': '核心優勢',
+                'nav.contact': '加 LINE 諮詢',
+                'hero.badge': '數值計算軟體專業 CFD 顧問',
+                'hero.title1': '精準數位模擬',
+                'hero.title2': '為您的標案與設備提供科學背書',
+                'hero.desc': '將看不見的熱傳與流場，轉化為競標書上最具公信力的視覺化圖表。拒絕盲目開模試錯，以數值計算軟體進行數位驗證，提早鎖定最佳設計，為您省下百萬成本與寶貴工期。',
+                'hero.cta1': '免費評估專案',
+                'hero.cta2': '了解服務項目',
+                'hero.imgAlt': '靜態溫度場模擬成果 — Static Temperature 熱傳分析',
+                'hero.imgCaption': '靜態溫度場模擬 · 熱點辨識與散熱分析',
+                'stats.s1': '% 業界標準求解器',
+                'stats.s2': '頂尖半導體廠商合作專案',
+                'stats.s3': '大核心服務領域',
+                'stats.s4': 'LINE 快速回覆',
+                'services.title': '專為工程與製造業打造的解決方案',
+                'services.accordionHint': '點擊標題展開詳細服務內容',
+                'services.s1.title': '工程競標 CFD 圖表產出',
+                'services.s1.items': '<li>大型工程標案與環保設備升級專案</li><li>高解析度溫度場、氣流速度流線圖</li><li>將數值轉化為評委能一眼看懂的科學背書</li><li>大幅提升競標勝率</li>',
+                'services.s2.title': '熱傳分析與散熱最佳化',
+                'services.s2.items': '<li>熱傳導、熱對流與熱輻射精密模擬</li><li>Hot Spot 過熱熱點辨識</li><li>散熱鰭片、水冷/氣冷通道設計建議</li><li>以數據驅動的散熱最佳化方案</li>',
+                'services.s3.title': '流體力學與管路流場設計',
+                'services.s3.items': '<li>管路壓降與風道均勻度分析</li><li>多相流混合效率評估</li><li>提早發現渦流區與設計死角</li><li>降低幫浦耗能、提升系統運轉效率</li>',
+                'services.s4.title': '企業 CFD 實戰陪跑與研發導入',
+                'services.s4.items': '<li>以卡關專案或投標案為教材，客製化團隊陪跑</li><li>真實機台 CAD 幾何前處理與高品質網格劃分</li><li>運算發散除錯、紊流模型與收斂策略實戰突破</li><li>建立研發 SOP，產出可直接用於競標的分析圖表</li>',
+                'gallery.title': '模擬成果展示',
+                'gallery.g1.alt': '靜態溫度場模擬',
+                'gallery.g1.title': '熱傳溫度場分析',
+                'gallery.g1.desc': '靜態溫度分佈與熱點辨識',
+                'gallery.g2.alt': '渦輪機械流場模擬',
+                'gallery.g2.title': '渦輪機械流場設計',
+                'gallery.g2.desc': '葉輪與流道幾何最佳化',
+                'gallery.g3.alt': '數值曲面擬合分析',
+                'gallery.g3.title': '數值曲面擬合',
+                'gallery.g3.desc': '實驗數據與理論模型整合',
+                'gallery.scrollHint': '向下捲動切換成果',
+                'about.title': '頂尖學術底蘊 ✕ 半導體級實戰經驗',
+                'about.intro': '具備<strong class="text-cyan-400">國立陽明交通大學機械工程</strong>之嚴謹學術背景，不僅熟悉基礎流體力學與熱傳學方程式，更擁有參與<strong class="text-cyan-400">頂尖半導體廠商合作專案</strong>之實戰履歷。',
+                'about.li1': '<strong>高階模擬能力：</strong>熟稔晶圓探針等級之精密熱傳模擬。',
+                'about.li2': '<strong>系統優化經驗：</strong>具備 PID 控制迴路最佳化等跨領域整合能力。',
+                'about.li3': '<strong>業界標準對焦：</strong>採用業界標準數值計算軟體求解器，確保分析數據具備最高公信力。',
+                'about.imgAlt': '渦輪機械 CFD 模擬成果',
+                'about.box.title': '為什麼傳產需要更高標準的模擬技術？',
+                'about.box.quote': '「傳統的設計調整往往依賴經驗與反覆試錯，在緊迫的專案時程下，每一次修改都可能帶來可觀的成本與工期風險。」',
+                'about.box.desc': '將半導體產業在散熱與流場上的嚴謹模擬方法，導入各類工業設備與工程專案，能以可視化的溫度場、流線圖與數據報告取代口說經驗，讓您的設計在投標、審查與驗收階段更具說服力，也更能提早發現問題、降低重工風險。',
+                'contact.title': '遇到棘手的流場或散熱問題？',
+                'contact.desc': '無需提供完整設計，只要有初步尺寸與操作參數，即可進行評估。<br class="hidden sm:inline">歡迎加入 LINE 官方帳號，直接與顧問對焦技術需求。',
+                'contact.line.label': '加 LINE 官方帳號對談',
+                'contact.email.label': '寄送檔案或圖紙至',
+                'contact.privacy': '我們嚴格遵守商業機密規範，所有諮詢內容與圖紙皆受保密承諾。',
+                'footer.copy': '© 2026 NexusCFD 數位工程模擬顧問. All rights reserved.',
+            },
+            en: {
+                'meta.title': 'NexusCFD | Digital Engineering Simulation — CFD, Thermal & Flow Analysis',
+                'meta.desc': 'CFD simulation for industrial equipment upgrades and engineering bids. Temperature field visualization and fluid dynamics analysis to boost win rates and cut prototyping costs.',
+                'nav.services': 'Services',
+                'nav.about': 'Why Us',
+                'nav.contact': 'Chat on LINE',
+                'hero.badge': 'Professional CFD Consulting with Numerical Simulation',
+                'hero.title1': 'Precision Digital Simulation',
+                'hero.title2': 'Scientific Backing for Your Bids & Equipment',
+                'hero.desc': 'Turn invisible heat transfer and flow fields into credible visualizations for your proposals. Skip costly trial-and-error — validate designs digitally with industry-grade solvers, saving millions and precious lead time.',
+                'hero.cta1': 'Free Project Assessment',
+                'hero.cta2': 'Explore Services',
+                'hero.imgAlt': 'Static temperature field simulation — thermal analysis results',
+                'hero.imgCaption': 'Static Temperature Field · Hot Spot Detection & Thermal Analysis',
+                'stats.s1': '% Industry-Standard Solvers',
+                'stats.s2': 'Top Semiconductor Partnership Projects',
+                'stats.s3': 'Core Service Domains',
+                'stats.s4': 'LINE Quick Response',
+                'services.title': 'Solutions Built for Engineering & Manufacturing',
+                'services.accordionHint': 'Click a title to expand service details',
+                'services.s1.title': 'CFD Charts for Engineering Bids',
+                'services.s1.items': '<li>Large engineering bids & environmental equipment upgrades</li><li>High-resolution temperature fields & velocity streamlines</li><li>Complex data turned into judge-friendly scientific evidence</li><li>Significantly improved bid win rates</li>',
+                'services.s2.title': 'Thermal Analysis & Cooling Optimization',
+                'services.s2.items': '<li>Precision modeling of conduction, convection & radiation</li><li>Hot spot identification & thermal risk mapping</li><li>Fin, liquid/air cooling channel design recommendations</li><li>Data-driven cooling optimization strategies</li>',
+                'services.s3.title': 'Fluid Dynamics & Duct/Pipe Design',
+                'services.s3.items': '<li>Pipe pressure drop & duct flow uniformity analysis</li><li>Multiphase mixing efficiency evaluation</li><li>Early detection of vortices & design dead zones</li><li>Reduced pump power & improved system efficiency</li>',
+                'services.s4.title': 'Enterprise CFD Mentorship & R&D Onboarding',
+                'services.s4.items': '<li>Custom team mentorship using your stuck projects or bid cases</li><li>Real machine CAD prep, defeaturing & quality meshing</li><li>Divergence debugging, turbulence model & convergence tuning</li><li>Build in-house SOPs and bid-ready analysis charts</li>',
+                'gallery.title': 'Simulation Showcase',
+                'gallery.g1.alt': 'Static temperature field simulation',
+                'gallery.g1.title': 'Thermal Field Analysis',
+                'gallery.g1.desc': 'Static temperature distribution & hot spot mapping',
+                'gallery.g2.alt': 'Turbomachinery flow simulation',
+                'gallery.g2.title': 'Turbomachinery Flow Design',
+                'gallery.g2.desc': 'Impeller & flow path geometry optimization',
+                'gallery.g3.alt': 'Numerical surface fitting analysis',
+                'gallery.g3.title': 'Numerical Surface Fitting',
+                'gallery.g3.desc': 'Integrating experimental data with theoretical models',
+                'gallery.scrollHint': 'Scroll to explore results',
+                'about.title': 'Academic Excellence × Semiconductor-Grade Experience',
+                'about.intro': 'Grounded in <strong class="text-cyan-400">Mechanical Engineering, National Yang Ming Chiao Tung University</strong>, with deep expertise in fluid mechanics and heat transfer — plus hands-on experience in <strong class="text-cyan-400">collaborative projects with leading semiconductor manufacturers</strong>.',
+                'about.li1': '<strong>Advanced Simulation:</strong> Precision thermal modeling at wafer probe-level standards.',
+                'about.li2': '<strong>System Optimization:</strong> Cross-domain integration including PID control loop tuning.',
+                'about.li3': '<strong>Industry Standards:</strong> Industry-grade numerical solvers ensuring maximum credibility of results.',
+                'about.imgAlt': 'Turbomachinery CFD simulation results',
+                'about.box.title': 'Why Does Traditional Industry Need Higher Simulation Standards?',
+                'about.box.quote': '"Design changes driven by experience and repeated trial-and-error carry significant cost and schedule risks under tight project timelines."',
+                'about.box.desc': 'By applying semiconductor-grade thermal and flow simulation methods to industrial equipment and engineering projects, you replace anecdotal experience with visualized temperature fields, streamlines, and data reports — strengthening your case during bidding, review, and acceptance while catching issues early.',
+                'contact.title': 'Facing a Tough Flow or Thermal Challenge?',
+                'contact.desc': 'No complete design needed — preliminary dimensions and operating parameters are enough for an initial assessment.<br class="hidden sm:inline">Add us on LINE to discuss your technical requirements directly with our consultant.',
+                'contact.line.label': 'Chat via LINE Official Account',
+                'contact.email.label': 'Send files or drawings to',
+                'contact.privacy': 'We strictly protect confidentiality — all inquiries and drawings are covered by NDA commitment.',
+                'footer.copy': '© 2026 NexusCFD Digital Engineering Simulation. All rights reserved.',
+            }
+        };
+
+        let currentLang = localStorage.getItem('nexuscfd-lang') || 'zh';
+
+        function setLanguage(lang) {
+            if (!translations[lang]) return;
+            currentLang = lang;
+            localStorage.setItem('nexuscfd-lang', lang);
+
+            document.documentElement.lang = lang === 'zh' ? 'zh-TW' : 'en';
+            document.body.classList.add('lang-switching');
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.dataset.i18n;
+                if (translations[lang][key]) el.textContent = translations[lang][key];
+            });
+            document.querySelectorAll('[data-i18n-html]').forEach(el => {
+                const key = el.dataset.i18nHtml;
+                if (translations[lang][key]) el.innerHTML = translations[lang][key];
+            });
+            document.querySelectorAll('[data-i18n-alt]').forEach(el => {
+                const key = el.dataset.i18nAlt;
+                if (translations[lang][key]) el.alt = translations[lang][key];
+            });
+            document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+                const key = el.dataset.i18nAria;
+                if (translations[lang][key]) el.setAttribute('aria-label', translations[lang][key]);
+            });
+
+            document.title = translations[lang]['meta.title'];
+            const metaDesc = document.getElementById('meta-desc');
+            if (metaDesc) metaDesc.content = translations[lang]['meta.desc'];
+
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                const active = btn.dataset.lang === lang;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-pressed', active);
+            });
+
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    document.body.classList.remove('lang-switching');
+                    window.dispatchEvent(new Event('languageChanged'));
+                }, 50);
+            });
+        }
+
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+            btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
+        });
+
+        // ===== 手機選單 =====
+        const menuBtn = document.getElementById('menu-btn');
+        const mobileMenu = document.getElementById('mobile-menu');
+        const menuIcon = document.getElementById('menu-icon');
+
+        menuBtn.addEventListener('click', () => {
+            const isOpen = mobileMenu.classList.toggle('open');
+            menuBtn.setAttribute('aria-expanded', isOpen);
+            menuIcon.classList.toggle('fa-bars', !isOpen);
+            menuIcon.classList.toggle('fa-xmark', isOpen);
+        });
+        document.querySelectorAll('.mobile-link').forEach(link => {
+            link.addEventListener('click', () => {
+                mobileMenu.classList.remove('open');
+                menuBtn.setAttribute('aria-expanded', 'false');
+                menuIcon.classList.add('fa-bars');
+                menuIcon.classList.remove('fa-xmark');
+            });
+        });
+
+        // ===== 捲動進度條 =====
+        const scrollBar = document.getElementById('scroll-progress');
+        window.addEventListener('scroll', () => {
+            const pct = (window.scrollY / (document.body.scrollHeight - window.innerHeight)) * 100;
+            scrollBar.style.width = pct + '%';
+            document.getElementById('navbar').classList.toggle('nav-scrolled', window.scrollY > 50);
+        }, { passive: true });
+
+        // ===== 捲動顯示動畫 =====
+        const revealObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (!entry.isIntersecting) return;
+                const delay = entry.target.dataset.delay || 0;
+                setTimeout(() => {
+                    entry.target.classList.add('visible');
+                    entry.target.querySelectorAll('[data-animate-line]').forEach(l => l.classList.add('visible'));
+                }, delay);
+                revealObserver.unobserve(entry.target);
+            });
+        }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+
+        document.querySelectorAll('.reveal, .reveal-left, .reveal-right').forEach(el => revealObserver.observe(el));
+
+        // ===== 數字計數 =====
+        const counterObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (!entry.isIntersecting) return;
+                const el = entry.target;
+                const target = parseInt(el.dataset.target, 10);
+                const start = performance.now();
+                const duration = 1500;
+                function update(now) {
+                    const p = Math.min((now - start) / duration, 1);
+                    el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+                    if (p < 1) requestAnimationFrame(update);
+                }
+                requestAnimationFrame(update);
+                counterObserver.unobserve(el);
+            });
+        }, { threshold: 0.5 });
+        document.querySelectorAll('.counter').forEach(c => counterObserver.observe(c));
+
+        // ===== Hero 粒子 =====
+        const particlesContainer = document.getElementById('particles');
+        const count = window.innerWidth < 768 ? 18 : 35;
+        for (let i = 0; i < count; i++) {
+            const p = document.createElement('div');
+            p.className = 'particle';
+            const size = Math.random() * 3 + 1.5;
+            p.style.cssText = `width:${size}px;height:${size}px;left:${Math.random()*100}%;top:${Math.random()*100}%;background:rgba(96,165,250,${Math.random()*0.4+0.15});animation:float ${Math.random()*4+5}s ease-in-out infinite;animation-delay:${Math.random()*4}s;`;
+            particlesContainer.appendChild(p);
+        }
+
+        // ===== 磁吸按鈕 =====
+        document.querySelectorAll('.magnetic-btn').forEach(btn => {
+            btn.addEventListener('mousemove', (e) => {
+                const rect = btn.getBoundingClientRect();
+                const x = e.clientX - rect.left - rect.width / 2;
+                const y = e.clientY - rect.top - rect.height / 2;
+                btn.style.transform = `translate(${x * 0.15}px, ${y * 0.15}px)`;
+            });
+            btn.addEventListener('mouseleave', () => { btn.style.transform = ''; });
+        });
+
+        // 初始化語言（一律執行，確保 data-i18n-html 內容載入）
+        setLanguage(currentLang);
+
+        // ===== 服務項目：下拉展開手風琴 =====
+        (function initServiceAccordion() {
+            const accordion = document.getElementById('service-accordion');
+            if (!accordion) return;
+
+            const items = accordion.querySelectorAll('.service-accordion-item');
+
+            function openItem(item) {
+                items.forEach(i => {
+                    const isActive = i === item;
+                    i.classList.toggle('active', isActive);
+                    const trigger = i.querySelector('.service-accordion-trigger');
+                    const panel = i.querySelector('.service-accordion-panel');
+                    if (trigger) trigger.setAttribute('aria-expanded', isActive);
+                    if (panel) {
+                        panel.style.maxHeight = isActive ? panel.scrollHeight + 'px' : '0';
+                    }
+                });
+            }
+
+            items.forEach(item => {
+                const trigger = item.querySelector('.service-accordion-trigger');
+                trigger.addEventListener('click', () => {
+                    if (item.classList.contains('active')) {
+                        item.classList.remove('active');
+                        trigger.setAttribute('aria-expanded', 'false');
+                        item.querySelector('.service-accordion-panel').style.maxHeight = '0';
+                    } else {
+                        openItem(item);
+                    }
+                });
+            });
+
+            // 初始化第一項展開
+            openItem(items[0]);
+
+            // 語言切換後重新計算高度
+            window.addEventListener('languageChanged', () => {
+                const active = accordion.querySelector('.service-accordion-item.active');
+                if (active) {
+                    const panel = active.querySelector('.service-accordion-panel');
+                    panel.style.maxHeight = panel.scrollHeight + 'px';
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                const active = accordion.querySelector('.service-accordion-item.active');
+                if (active) {
+                    const panel = active.querySelector('.service-accordion-panel');
+                    panel.style.maxHeight = panel.scrollHeight + 'px';
+                }
+            });
+        })();
+
+        // ===== 成果展示捲動切換（原生 JS，不依賴 GSAP） =====
+        (function initShowcaseScroll() {
+            const showcase = document.getElementById('scroll-showcase');
+            if (!showcase) return;
+
+            const navDots = showcase.querySelectorAll('.showcase-nav-dot');
+            const panels = showcase.querySelectorAll('.showcase-panel');
+            const bar = document.getElementById('showcase-bar');
+            const nav = document.getElementById('showcase-nav');
+            const total = panels.length;
+            if (!total) return;
+
+            function activateStep(idx) {
+                const i = Math.max(0, Math.min(idx, total - 1));
+                navDots.forEach((d, n) => d.classList.toggle('active', n === i));
+                panels.forEach((p, n) => p.classList.toggle('in-view', n === i));
+                if (bar) bar.style.height = ((i + 1) / total * 100) + '%';
+            }
+
+            function updateActivePanel() {
+                const sectionRect = showcase.getBoundingClientRect();
+                const inSection = sectionRect.bottom > 100 && sectionRect.top < window.innerHeight - 100;
+                if (nav) nav.style.opacity = inSection ? '1' : '0';
+                if (nav) nav.style.pointerEvents = inSection ? 'auto' : 'none';
+                if (!inSection) return;
+
+                const viewCenter = window.innerHeight * 0.5;
+                let closest = 0, minDist = Infinity;
+                panels.forEach((panel, i) => {
+                    const rect = panel.getBoundingClientRect();
+                    const panelCenter = rect.top + rect.height / 2;
+                    const dist = Math.abs(panelCenter - viewCenter);
+                    if (dist < minDist) { minDist = dist; closest = i; }
+                });
+                activateStep(closest);
+            }
+
+            window.addEventListener('scroll', updateActivePanel, { passive: true });
+            window.addEventListener('resize', updateActivePanel, { passive: true });
+            updateActivePanel();
+
+            navDots.forEach((dot, i) => {
+                dot.addEventListener('click', () => {
+                    const panel = document.getElementById('showcase-panel-' + i);
+                    if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                });
+            });
+
+            activateStep(0);
+        })();
+    </script>
+
+    <!-- GSAP ScrollTrigger -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script>
+        (function initScrollEffects() {
+            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (reduced || typeof gsap === 'undefined') return;
+
+            gsap.registerPlugin(ScrollTrigger);
+
+            // ── 1. Hero：捲動時淡出 + 縮小 + 視差 ──
+            const heroTl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: '#hero',
+                    start: 'top top',
+                    end: 'bottom top',
+                    scrub: 1.2,
+                }
+            });
+            heroTl
+                .to('#hero-content', { y: -80, opacity: 0, scale: 0.95, ease: 'none' }, 0)
+                .to('#hero-visual', { y: -40, scale: 1.08, opacity: 0.6, ease: 'none' }, 0)
+                .to('.hero-bg', { scale: 1.05, ease: 'none' }, 0);
+
+            // ── 2. 統計數字：依序彈入 ──
+            gsap.from('.gsap-stat', {
+                scrollTrigger: { trigger: '#stats', start: 'top 80%', toggleActions: 'play none none reverse' },
+                y: 60, opacity: 0, scale: 0.85, duration: 0.8, stagger: 0.12, ease: 'power3.out'
+            });
+
+            // ── 3. 服務區：標題 + 卡片交錯進場 ──
+            gsap.from('#services-header', {
+                scrollTrigger: { trigger: '#services', start: 'top 75%', toggleActions: 'play none none reverse' },
+                y: 50, opacity: 0, duration: 0.9, ease: 'power3.out'
+            });
+            gsap.from('.service-accordion-item', {
+                scrollTrigger: { trigger: '#services', start: 'top 70%', toggleActions: 'play none none reverse' },
+                y: 40, opacity: 0, duration: 0.8, stagger: 0.12, ease: 'power3.out'
+            });
+
+            // ── 4. 核心優勢：圖片縮放視差（不影響文字透明度） ──
+            if (window.innerWidth >= 768) {
+                gsap.from('#about-image img', {
+                    scrollTrigger: { trigger: '#about-image', start: 'top 85%', end: 'center center', scrub: 1.2 },
+                    scale: 1.15, ease: 'none'
+                });
+            }
+
+            // ── 5. 聯絡區：放大浮現 ──
+            gsap.from('#contact-content', {
+                scrollTrigger: { trigger: '#contact', start: 'top 75%', toggleActions: 'play none none reverse' },
+                scale: 0.9, y: 50, opacity: 0, duration: 1, ease: 'power3.out'
+            });
+
+            // ── 6. 區段導覽點同步 ──
+            const sections = ['#hero', '#stats', '#services', '#scroll-showcase', '#about', '#contact'];
+            const dots = document.querySelectorAll('.section-dot');
+
+            sections.forEach((sel, i) => {
+                const el = document.querySelector(sel);
+                if (!el) return;
+                ScrollTrigger.create({
+                    trigger: el,
+                    start: 'top center',
+                    end: 'bottom center',
+                    onEnter: () => updateDot(i),
+                    onEnterBack: () => updateDot(i),
+                });
+            });
+
+            function updateDot(idx) {
+                dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+            }
+
+            dots.forEach(dot => {
+                dot.addEventListener('click', () => {
+                    const target = document.querySelector(dot.dataset.target);
+                    if (target) window.scrollTo({ top: target.offsetTop, behavior: 'smooth' });
+                });
+            });
+
+            // 手機版隱藏 showcase 時跳過該 dot
+            if (window.innerWidth < 768) {
+                document.querySelector('[data-target="#scroll-showcase"]')?.remove();
+            }
+
+            window.addEventListener('load', () => ScrollTrigger.refresh());
+            setTimeout(() => ScrollTrigger.refresh(), 500);
+        })();
+    </script>
+</body>
+</html>
