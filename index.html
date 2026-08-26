@@ -210,9 +210,29 @@
             position: absolute; inset: 0; z-index: 1;
             pointer-events: none;
             background:
-                linear-gradient(105deg, rgba(12, 26, 46, 0.72) 0%, rgba(11, 62, 112, 0.55) 42%, rgba(12, 26, 46, 0.38) 100%),
-                linear-gradient(to top, rgba(12, 26, 46, 0.45) 0%, transparent 45%);
+                linear-gradient(105deg, rgba(12, 26, 46, 0.58) 0%, rgba(11, 62, 112, 0.42) 45%, rgba(12, 26, 46, 0.28) 100%),
+                linear-gradient(to top, rgba(12, 26, 46, 0.35) 0%, transparent 50%);
         }
+        .hero-play-fallback {
+            position: absolute;
+            right: 1.25rem;
+            bottom: 1.25rem;
+            z-index: 5;
+            display: none;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.7rem 1.1rem;
+            border-radius: 999px;
+            border: 1px solid rgba(255,255,255,0.35);
+            background: rgba(12, 26, 46, 0.72);
+            color: #fff;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+        }
+        .hero-play-fallback.is-visible { display: inline-flex; }
+        .hero-play-fallback:hover { background: rgba(11, 62, 112, 0.9); }
         .hero-brand {
             font-family: 'Fraunces', 'Noto Sans TC', serif;
             font-size: clamp(2.75rem, 8vw, 5.5rem);
@@ -539,21 +559,25 @@
 
     <!-- Hero: full-bleed video -->
     <section id="hero">
-        <div class="hero-media" id="hero-visual" aria-hidden="true">
+        <div class="hero-media" id="hero-visual">
             <video
+                id="hero-video"
                 class="hero-video"
                 autoplay
                 muted
+                defaultmuted
                 loop
                 playsinline
                 webkit-playsinline
                 preload="auto"
-                poster="images/thermal-simulation.png"
+                src="images/hero-demo.mp4"
                 aria-label="NexusCFD simulation demo video"
                 data-i18n-aria="hero.videoAria"
-            >
-                <source src="images/hero-demo.mp4" type="video/mp4">
-            </video>
+            ></video>
+            <button type="button" id="hero-play-fallback" class="hero-play-fallback" aria-label="Play demo video">
+                <i class="fa-solid fa-play"></i>
+                <span data-i18n="hero.playFallback">播放展示影片</span>
+            </button>
         </div>
         <div class="hero-overlay" aria-hidden="true"></div>
 
@@ -1040,6 +1064,7 @@
                 'hero.imgAlt': '靜態溫度場模擬成果 — Static Temperature 熱傳分析',
                 'hero.imgCaption': 'CFD 模擬成果展示 · 熱流場動態視覺化',
                 'hero.videoAria': 'NexusCFD 模擬成果展示影片',
+                'hero.playFallback': '播放展示影片',
                 'stats.s1': '% 業界標準求解器',
                 'stats.s2': '頂尖半導體廠商合作專案',
                 'stats.s3': '大核心服務領域',
@@ -1158,6 +1183,7 @@
                 'hero.imgAlt': 'Static temperature field simulation — thermal analysis results',
                 'hero.imgCaption': 'CFD Simulation Showcase · Thermal Flow Visualization',
                 'hero.videoAria': 'NexusCFD simulation demo video',
+                'hero.playFallback': 'Play demo video',
                 'stats.s1': '% Industry-Standard Solvers',
                 'stats.s2': 'Top Semiconductor Partnership Projects',
                 'stats.s3': 'Core Service Domains',
@@ -1380,38 +1406,66 @@
         }, { threshold: 0.5 });
         document.querySelectorAll('.counter').forEach(c => counterObserver.observe(c));
 
-        // Hero video: ensure autoplay + recover if browser blocks first attempt
-        const heroVideo = document.querySelector('.hero-video');
-        if (heroVideo) {
-            const preferReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            if (preferReducedMotion) {
-                heroVideo.pause();
-                heroVideo.removeAttribute('autoplay');
-            } else {
-                const ensurePlay = () => {
+        // Hero video: force muted autoplay; show click-to-play if blocked
+        (function initHeroVideo() {
+            const heroVideo = document.getElementById('hero-video');
+            const playBtn = document.getElementById('hero-play-fallback');
+            if (!heroVideo) return;
+
+            const showFallback = () => {
+                if (playBtn) playBtn.classList.add('is-visible');
+            };
+            const hideFallback = () => {
+                if (playBtn) playBtn.classList.remove('is-visible');
+            };
+
+            const unlockAndPlay = async () => {
+                try {
                     heroVideo.muted = true;
+                    heroVideo.defaultMuted = true;
+                    heroVideo.volume = 0;
                     heroVideo.setAttribute('muted', '');
                     heroVideo.playsInline = true;
-                    const playPromise = heroVideo.play();
-                    if (playPromise && typeof playPromise.then === 'function') {
-                        playPromise.then(() => {
-                            // Playing successfully — drop poster so motion is visible
-                            heroVideo.removeAttribute('poster');
-                        }).catch(() => {
-                            const retry = () => ensurePlay();
-                            heroVideo.addEventListener('canplay', retry, { once: true });
-                            document.addEventListener('pointerdown', retry, { once: true });
-                        });
+                    if (!heroVideo.getAttribute('src')) {
+                        heroVideo.setAttribute('src', 'images/hero-demo.mp4');
                     }
-                };
-                if (heroVideo.readyState >= 2) ensurePlay();
-                else heroVideo.addEventListener('loadeddata', ensurePlay, { once: true });
-                ensurePlay();
-                document.addEventListener('visibilitychange', () => {
-                    if (!document.hidden) ensurePlay();
+                    if (heroVideo.readyState < 2) {
+                        heroVideo.load();
+                    }
+                    await heroVideo.play();
+                    hideFallback();
+                    return true;
+                } catch (err) {
+                    showFallback();
+                    return false;
+                }
+            };
+
+            // Always try autoplay (even with reduced-motion — user can still click)
+            unlockAndPlay();
+            heroVideo.addEventListener('loadeddata', unlockAndPlay, { once: true });
+            heroVideo.addEventListener('canplay', unlockAndPlay, { once: true });
+            heroVideo.addEventListener('playing', hideFallback);
+            heroVideo.addEventListener('pause', () => {
+                if (heroVideo.currentTime > 0 && !heroVideo.ended) return;
+                showFallback();
+            });
+            heroVideo.addEventListener('error', showFallback);
+
+            if (playBtn) {
+                playBtn.addEventListener('click', async () => {
+                    const ok = await unlockAndPlay();
+                    if (!ok) showFallback();
                 });
             }
-        }
+
+            // First interaction anywhere: retry (helps strict browsers)
+            const gestureRetry = () => { unlockAndPlay(); };
+            document.addEventListener('pointerdown', gestureRetry, { once: true });
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && heroVideo.paused) unlockAndPlay();
+            });
+        })();
 
         // Magnetic buttons
         document.querySelectorAll('.magnetic-btn').forEach(btn => {
