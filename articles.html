@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>技術文章 | NexusCFD 數位工程模擬顧問</title>
+    <meta name="description" content="傳產設備開模前如何用 CFD 降低試錯？開模打樣成本高、實機才發現問題最貴。NexusCFD 技術文章說明 CAD 階段流場、熱場與壓降驗證。">
+    <meta name="theme-color" content="#0B3E70">
+    <link rel="icon" href="images/logo.png" type="image/png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Outfit:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: { brand: { blue: '#0B3E70', light: '#1A6BBA', line: '#00B900' } },
+                    fontFamily: {
+                        display: ['Fraunces', 'Noto Sans TC', 'serif'],
+                        sans: ['Outfit', 'Noto Sans TC', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --bg: #f2f5f9;
+            --bg-alt: #e6edf5;
+            --ink: #0c1a2e;
+            --muted: #5a6b7d;
+            --brand: #0B3E70;
+            --accent: #1A6BBA;
+            --line: #00B900;
+            --surface: #ffffff;
+            --border: #d5dee9;
+        }
+        body {
+            background:
+                radial-gradient(ellipse 80% 50% at 10% 0%, rgba(26, 107, 186, 0.07), transparent 55%),
+                var(--bg);
+            color: var(--ink);
+            font-family: 'Outfit', 'Noto Sans TC', sans-serif;
+        }
+        .font-display { font-family: 'Fraunces', 'Noto Sans TC', serif; }
+        .article-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 0.35rem;
+            padding: 1.25rem 1.5rem;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+            scroll-margin-top: 6rem;
+        }
+        .article-card:hover {
+            border-color: rgba(26, 107, 186, 0.35);
+            box-shadow: 0 12px 32px rgba(12, 26, 46, 0.06);
+        }
+        .article-card--published { padding: 0; }
+        .article-card--published:has(details[open]) {
+            border-color: rgba(26, 107, 186, 0.4);
+            box-shadow: 0 12px 32px rgba(12, 26, 46, 0.06);
+        }
+        .article-details { margin: 0; }
+        .article-toggle {
+            display: flex; align-items: flex-start; gap: 1rem;
+            width: 100%; text-align: left; cursor: pointer;
+            padding: 1.25rem 1.5rem; list-style: none;
+            color: inherit;
+        }
+        .article-toggle::-webkit-details-marker { display: none; }
+        .article-toggle::marker { content: ''; }
+        .article-toggle:hover .article-toggle-title { color: var(--accent); }
+        .article-toggle-main { flex: 1; min-width: 0; }
+        .article-toggle-title {
+            display: block; font-family: 'Fraunces', 'Noto Sans TC', serif;
+            font-size: 1.05rem; font-weight: 600; line-height: 1.4;
+            margin: 0.65rem 0 0.5rem; color: var(--ink); transition: color 0.2s ease;
+        }
+        @media (min-width: 640px) {
+            .article-toggle-title { font-size: 1.2rem; }
+        }
+        .article-toggle-excerpt {
+            display: block; margin: 0; color: var(--muted); font-size: 0.875rem; line-height: 1.65;
+        }
+        .article-toggle-aside {
+            flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem;
+            padding-top: 0.15rem;
+        }
+        .article-expand-label {
+            font-size: 0.75rem; font-weight: 600; color: var(--accent); white-space: nowrap;
+        }
+        .article-chevron {
+            width: 2rem; height: 2rem; border-radius: 0.35rem;
+            display: inline-flex; align-items: center; justify-content: center;
+            background: var(--bg-alt); color: var(--accent);
+            border: 1px solid var(--border);
+            transition: transform 0.3s ease, background 0.2s ease;
+        }
+        .article-details[open] .article-chevron {
+            transform: rotate(180deg);
+            background: rgba(26, 107, 186, 0.1);
+        }
+        .article-panel-inner { padding: 0 1.5rem 1.5rem; }
+        .article-tag {
+            display: inline-block; font-size: 0.7rem; font-weight: 700;
+            padding: 0.2rem 0.65rem; border-radius: 0.35rem;
+            background: rgba(26, 107, 186, 0.1); color: var(--accent);
+            text-transform: uppercase; letter-spacing: 0.04em;
+        }
+        .article-tag--semi { background: rgba(11, 62, 112, 0.08); color: var(--brand); }
+        .article-tag--env { background: rgba(0, 185, 0, 0.1); color: #0a7a0a; }
+        .article-tag--ind { background: rgba(26, 107, 186, 0.08); color: var(--accent); }
+        .lang-switch {
+            display: flex; gap: 2px; background: var(--surface);
+            border-radius: 9999px; padding: 3px; border: 1px solid var(--border);
+        }
+        .lang-btn {
+            padding: 5px 12px; border-radius: 9999px; font-size: 0.75rem;
+            font-weight: 600; color: var(--muted); cursor: pointer; border: none; background: transparent;
+        }
+        .lang-btn.active { background: var(--brand); color: white; }
+        .btn-line {
+            background: var(--line); color: #fff; font-weight: 700;
+            padding: 0.55rem 1.1rem; border-radius: 0.35rem;
+            display: inline-flex; align-items: center; gap: 0.4rem;
+            transition: background 0.25s ease;
+        }
+        .btn-line:hover { background: #009900; }
+        .coming-soon { font-size: 0.8rem; color: var(--muted); font-style: italic; margin-top: 0.75rem; }
+        .article-body { margin-top: 0; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+        .article-body h3 { font-size: 1.1rem; font-weight: 700; color: var(--ink); margin: 2rem 0 0.75rem; }
+        .article-body h3:first-child { margin-top: 0; }
+        .article-body p { color: var(--muted); font-size: 0.925rem; line-height: 1.75; margin-bottom: 1rem; }
+        .article-body ul { color: var(--muted); font-size: 0.925rem; line-height: 1.75; margin: 0 0 1rem 1.25rem; list-style: disc; }
+        .article-body li { margin-bottom: 0.35rem; }
+        .article-body a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+        .article-body a:hover { color: var(--brand); }
+        .article-body figure {
+            margin: 1.5rem auto;
+            max-width: 100%;
+        }
+        @media (min-width: 768px) {
+            .article-body figure { max-width: 720px; }
+            .article-body figure.figure-wide { max-width: 880px; }
+        }
+        .article-body figure img {
+            display: block;
+            width: 100%;
+            height: auto;
+            border-radius: 0.35rem;
+            border: 1px solid var(--border);
+            background: #fff;
+            padding: 0.65rem;
+            box-sizing: border-box;
+        }
+        .article-body figcaption { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 0.5rem; }
+        .article-note { font-size: 0.8rem; color: var(--muted); font-style: italic; margin-bottom: 1.25rem; }
+        .article-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+        .article-tag-pill { font-size: 0.75rem; padding: 0.25rem 0.65rem; border-radius: 0.35rem; background: var(--bg-alt); color: var(--muted); }
+        .article-cta { margin-top: 2rem; padding: 1.25rem; border-radius: 0.35rem; background: var(--bg-alt); border: 1px solid var(--border); }
+        .article-cta p { margin-bottom: 0.5rem; }
+        .article-cta p:last-child { margin-bottom: 0; }
+        .article-cta ul { margin-bottom: 1rem; }
+        .flow-compare {
+            display: grid; gap: 1rem; margin: 1.25rem 0 1.5rem;
+        }
+        @media (min-width: 640px) {
+            .flow-compare { grid-template-columns: 1fr 1fr; }
+        }
+        .flow-box {
+            padding: 1rem 1.1rem; border-radius: 0.35rem;
+            border: 1px solid var(--border); background: var(--bg-alt);
+        }
+        .flow-box h4 {
+            font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em;
+            text-transform: uppercase; margin: 0 0 0.75rem; color: var(--muted);
+        }
+        .flow-box--bad h4 { color: #b91c1c; }
+        .flow-box--good h4 { color: #0a7a0a; }
+        .flow-box ol {
+            margin: 0; padding-left: 1.1rem; list-style: decimal;
+            color: var(--muted); font-size: 0.875rem; line-height: 1.7;
+        }
+        .flow-box li { margin-bottom: 0.25rem; }
+        .case-block {
+            margin: 0 0 1.25rem; padding: 1rem 1.1rem; border-radius: 0.35rem;
+            border-left: 3px solid var(--accent); background: rgba(230, 237, 245, 0.65);
+        }
+        .case-block h4 { font-size: 0.95rem; font-weight: 700; color: var(--ink); margin: 0 0 0.5rem; }
+        .case-block p { margin-bottom: 0.5rem; }
+        .case-block p:last-child { margin-bottom: 0; }
+        .equip-grid {
+            display: grid; gap: 0.75rem; margin: 1rem 0 1.5rem;
+            grid-template-columns: 1fr;
+        }
+        @media (min-width: 640px) {
+            .equip-grid { grid-template-columns: 1fr 1fr; }
+        }
+        .equip-item {
+            padding: 0.85rem 1rem; border-radius: 0.35rem;
+            border: 1px solid var(--border); background: var(--bg-alt);
+        }
+        .equip-item strong { display: block; color: var(--ink); font-size: 0.875rem; margin-bottom: 0.35rem; }
+        .equip-item span { color: var(--muted); font-size: 0.825rem; line-height: 1.55; }
+        .timing-list { list-style: none; margin: 0 0 1.25rem; padding: 0; }
+        .timing-list li {
+            display: flex; gap: 0.75rem; align-items: flex-start;
+            padding: 0.75rem 0; border-bottom: 1px solid var(--border);
+            color: var(--muted); font-size: 0.925rem; line-height: 1.65;
+        }
+        .timing-list li:last-child { border-bottom: none; }
+        .timing-badge {
+            flex-shrink: 0; font-size: 0.7rem; font-weight: 700;
+            padding: 0.2rem 0.55rem; border-radius: 0.35rem;
+            background: rgba(26, 107, 186, 0.1); color: var(--accent); margin-top: 0.15rem;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased">
+
+    <nav class="fixed w-full bg-[var(--surface)]/90 border-b border-[var(--border)] z-50 backdrop-blur-md">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 flex justify-between items-center h-16">
+            <a href="index.html" class="flex items-center gap-2">
+                <img src="images/logo.png" alt="NexusCFD" class="h-10">
+                <span class="font-display font-semibold hidden sm:inline text-[var(--ink)]">NexusCFD</span>
+            </a>
+            <div class="flex items-center gap-4">
+                <a href="case-studies.html" class="text-[var(--muted)] hover:text-[var(--accent)] text-sm hidden sm:inline" data-i18n="nav.cases">案例研究</a>
+                <div class="lang-switch" role="group" aria-label="Language">
+                    <button class="lang-btn active" data-lang="zh">中文</button>
+                    <button class="lang-btn" data-lang="en">EN</button>
+                </div>
+                <a href="index.html#contact" class="btn-line text-sm">
+                    <i class="fab fa-line"></i><span data-i18n="nav.contact">加 LINE 諮詢</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="pt-24 pb-20">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6">
+            <header class="mb-14">
+                <a href="index.html" class="text-[var(--accent)] text-sm hover:underline mb-4 inline-block" data-i18n="back">← 返回首頁</a>
+                <h1 class="font-display text-3xl sm:text-4xl font-semibold mb-4 text-[var(--ink)]" data-i18n="page.title">技術文章</h1>
+                <p class="text-[var(--muted)] max-w-2xl leading-relaxed mb-3" data-i18n="page.subtitle">以短文說明 CFD 如何協助工程決策、降低試錯成本。「政府標案 CFD 圖表」「傳產設備開模前驗證」已上線，其餘陸續更新中。</p>
+                <p class="text-[var(--muted)] text-sm" data-i18n="page.hint">點擊文章標題即可展開或收合全文</p>
+                <div class="mt-5 h-1 w-16 bg-[var(--accent)] rounded"></div>
+            </header>
+
+            <div class="space-y-6">
+                <article id="article-1" class="article-card article-card--published">
+                    <details class="article-details">
+                        <summary class="article-toggle">
+                            <div class="article-toggle-main">
+                                <span class="article-tag" data-i18n="a1.tag">標案</span>
+                                <span class="article-toggle-title" data-i18n="a1.title">政府標案為什麼需要 CFD 圖表？</span>
+                                <span class="article-toggle-excerpt" data-i18n="a1.excerpt">政府標案不只比價格，也重視技術可行性、品質、安全性、功能效益與成本合理性。CFD 圖表能將看不見的流場、熱場、壓降與排煙路徑轉化為可視化工程證據，協助投標文件與審查簡報更具說服力。</span>
+                            </div>
+                            <span class="article-toggle-aside" aria-hidden="true">
+                                <span class="article-expand-label" data-i18n="expand">展開全文</span>
+                                <span class="article-chevron"><i class="fa-solid fa-chevron-down"></i></span>
+                            </span>
+                        </summary>
+                        <div class="article-panel-inner">
+                            <div class="article-body">
+                        <p class="article-note">註：以下圖表中的數值為標案說明用示意數據，實際使用時可替換成專案的溫度、壓降、風量、濃度、停留時間等真實模擬結果。</p>
+
+                        <figure>
+                            <img src="images/articles/gov-bid-cfd-chart-1.png" alt="CFD 圖表支援政府標案評選項目示意圖" width="1425" height="734" loading="lazy">
+                            <figcaption>圖 1｜CFD 圖表支援政府標案評選項目</figcaption>
+                        </figure>
+                        <figure class="figure-wide">
+                            <img src="images/articles/gov-bid-cfd-chart-2.png" alt="從工程問題到標案說服力：CFD 圖表的角色流程圖" width="1367" height="671" loading="lazy">
+                            <figcaption>圖 2｜從工程問題到標案說服力：CFD 圖表的角色</figcaption>
+                        </figure>
+                        <figure>
+                            <img src="images/articles/gov-bid-cfd-chart-3.png" alt="CFD Before / After 圖表可呈現的工程改善效益示意圖" width="1425" height="758" loading="lazy">
+                            <figcaption>圖 3｜CFD Before / After 圖表可呈現的工程改善效益</figcaption>
+                        </figure>
+
+                        <h3>一、政府標案不是只比價格，技術說服力也很重要</h3>
+                        <p>在政府採購中，若採用「最有利標」或準用最有利標，評選通常不只看價格，而會綜合考量技術、品質、功能、管理、履約績效、價格與成本效益等項目；行政院公共工程委員會《最有利標評選辦法》第 5 條即列出「技術」、「品質」、「功能」、「管理」、「商業條款」、「過去履約績效」、「價格」、「財務計畫」及其他與採購功能或效益相關事項，作為評選項目可擇定的方向。（<a href="https://www.pcc.gov.tw/content/cp.aspx?n=1C5595E1CCB626DC&amp;lang=1" target="_blank" rel="noopener noreferrer">公共工程委員會</a>、<a href="https://lawweb.pcc.gov.tw/LawContent.aspx?id=FL000679" target="_blank" rel="noopener noreferrer">最有利標評選辦法</a>）</p>
+                        <p>這代表在工程標案中，投標文件若能清楚說明「設計為什麼可行」、「改善方案為什麼有效」、「設備效能如何被驗證」，就有機會在技術與品質面拉開差異。公共工程委員會的資料也指出，最有利標的招標文件應載明評選項目、評審標準及評定方式，且評選項目及子項的配分或權重，應能適當反映該項目或子項的重要性。</p>
+
+                        <h3>二、CFD 圖表能把「工程經驗」轉成「可審查的證據」</h3>
+                        <p>在許多工程標案中，投標廠商常會寫：「本設計可有效改善通風」、「本設備可降低壓降」、「本配置可避免高溫累積」、「本排煙方案可提升安全性」。但如果這些說明只有文字，評委或業主很難快速判斷設計改善是否具體、合理、可驗證。CFD 圖表的價值就在於，它能把原本看不見的速度場、溫度場、壓力場、濃度場與流線分布，轉成可放入服務建議書、審查簡報與技術報告中的工程圖像。</p>
+                        <p>以消防排煙、地下停車場通風、廠房熱環境或設備排氣為例，NIST 的 Fire Dynamics Simulator（FDS）本身就是一種針對火災驅動流場的 CFD 模型，主要用來模擬火災產生的煙與熱傳輸；Smokeview 則可用來視覺化 FDS 與 CFAST 的模擬輸出。（<a href="https://www.nist.gov/services-resources/software/fds-and-smokeview" target="_blank" rel="noopener noreferrer">NIST FDS</a>、<a href="https://github.com/firemodels/fds" target="_blank" rel="noopener noreferrer">FDS GitHub</a>）</p>
+                        <p>因此，在涉及排煙、熱氣累積、通風效率、氣流死角、污染物擴散等議題的工程標案中，CFD 圖表不只是「漂亮圖片」，而是把工程假設轉化為可被檢視的設計依據。NIST 也提醒 FDS 等模擬工具應由具備流體力學、熱力學、燃燒與熱傳能力的專業人員使用，且模擬結果應由具備判斷能力的使用者評估，這也說明 CFD 圖表在標案中應搭配合理邊界條件、假設說明與工程解讀，而不應只展示圖片。（<a href="https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir6469.pdf" target="_blank" rel="noopener noreferrer">NIST IR 6469</a>）</p>
+
+                        <h3>三、CFD 圖表可以對應哪些評選項目？</h3>
+                        <p>政府標案評選中常見的「技術」、「品質」、「功能」、「管理」與「成本效益」項目，都可以透過 CFD 模擬結果補強說服力；《最有利標評選辦法》第 5 條列出的技術項目包含技術可行性、施工方法、經濟性、使用環境需求與環境保護程度，品質項目包含安全性、穩定性、可靠度與使用舒適度，功能項目則包含產能、便利性、擴充性與特殊效能等。</p>
+                        <ul>
+                            <li><strong class="text-[var(--ink)]">技術可行性</strong>：用速度場、壓力場與流線圖證明設計能達到預期流場效果。</li>
+                            <li><strong class="text-[var(--ink)]">品質與安全性</strong>：用溫度場、煙層高度、排煙路徑或高溫區分布，說明設計是否降低熱風險或安全疑慮。</li>
+                            <li><strong class="text-[var(--ink)]">功能效益</strong>：用 Before / After 對比圖呈現改善前後的風量分配、壓降、最高溫度或污染物濃度變化。</li>
+                            <li><strong class="text-[var(--ink)]">成本效益</strong>：用 CFD 預先比較不同方案，降低實體修改、開模、現場重工與後續維護成本。</li>
+                        </ul>
+                        <p>換句話說，CFD 圖表可以把「我們的方案比較好」轉換成「哪裡比較好、改善多少、依據是什麼」。</p>
+
+                        <h3>四、哪些政府標案特別適合加入 CFD 圖表？</h3>
+                        <p>CFD 圖表特別適合用在「流體、熱、煙、污染物、壓降、風量分配」會影響審查結果的標案。例如公共工程、廠房改善、環保設備、污水處理、地下空間、停車場、隧道、焚化爐、洗滌塔、RTO、集塵系統、空調通風、排煙與能源設備等案型，都可能透過 CFD 提高技術說明的可信度。</p>
+                        <p>在國際政府採購中，CFD 已被直接列為設計審查或模擬分析的採購需求；例如新加坡曾有針對 sewer and manhole structures 的 CFD modelling、simulation、analysis and design review 標案，印度也可查到涉及隧道通風、車站環控、鍋爐煙道 CFD 分析與 CFD simulation job work 的政府或公共部門採購資訊。（<a href="https://tenderimpulse.com/government-tenders/singapore/computational-fluid-dynamics-cfd-modelling-simulation-analysis-and-design-review-8227926" target="_blank" rel="noopener noreferrer">新加坡標案範例</a>、<a href="https://www.tenderdetail.com/Indian-tender/cfd-simulation-tenders" target="_blank" rel="noopener noreferrer">印度 CFD 標案</a>）</p>
+                        <p>對台灣工程標案而言，即使招標文件未明確要求 CFD，若投標團隊能在技術章節加入適當的流場、熱場或壓降分析，也能讓評委更快理解設計邏輯與改善效益；而公共工程委員會資料顯示，評選項目需要與採購目的、決定最有利標目的、分辨廠商差異有關，並且應明確、合理及可行。</p>
+
+                        <h3>五、CFD 圖表在標案文件中應該怎麼呈現？</h3>
+                        <p>CFD 圖表不建議只放一張彩色流線圖，因為評委不一定熟悉模擬軟體，也不一定能從圖片本身判斷工程意義。比較好的做法，是把 CFD 圖表整理成「問題 → 方法 → 結果 → 改善效益」的結構。</p>
+                        <p>建議放入以下內容：</p>
+                        <ol class="text-[var(--muted)] text-sm leading-relaxed mb-4 ml-5 list-decimal space-y-1">
+                            <li><strong class="text-[var(--ink)]">工程問題說明</strong> — 例如：局部高溫、通風死角、壓降過高、排煙不順、污染物滯留、流量分配不均。</li>
+                            <li><strong class="text-[var(--ink)]">模擬目的與假設</strong> — 例如：分析排風配置是否足夠、比較兩種風管設計壓降、確認熱氣是否能被有效排出。</li>
+                            <li><strong class="text-[var(--ink)]">邊界條件</strong> — 例如：入口風量、出口壓力、熱源功率、環境溫度、設備尺寸、材料或操作條件。</li>
+                            <li><strong class="text-[var(--ink)]">核心圖表</strong> — 例如：速度場、溫度場、壓力場、濃度場、流線圖、煙流路徑、停留時間、Before / After 對比。</li>
+                            <li><strong class="text-[var(--ink)]">量化指標</strong> — 例如：最高溫度、平均溫度、系統壓降、流量均勻度、排煙效率、污染物濃度、停留時間。</li>
+                            <li><strong class="text-[var(--ink)]">工程結論</strong> — 用非模擬背景的人也能理解的文字，說明「設計是否可行」、「哪個方案較佳」、「改善方向是什麼」。</li>
+                        </ol>
+                        <p>這樣的呈現方式也符合最有利標評選對於技術、品質、功能、成本效益與可行性說明的需求，因為標案審查重點不是模擬軟體本身，而是模擬結果是否能幫助評委理解方案差異與工程效益。</p>
+
+                        <h3>六、CFD 圖表不是取代設計，而是降低不確定性</h3>
+                        <p>CFD 模擬不是要取代工程師的經驗，也不是保證現場結果一定百分之百相同。CFD 的真正價值，是在投標、設計、審查或施工前，把可能的風險提早攤開，讓團隊可以在電腦中比較不同方案，而不是等到設備安裝完成後才發現風量不足、熱氣排不出去、壓降過高或排煙路徑不如預期。</p>
+                        <p>這一點在 HVAC、通風與建築環境設計中也很常見；ASHRAE 提供多種設計指南與標準，涵蓋空調系統、氣流擴散、潔淨室、商用廚房通風、實驗室 HVAC、室內空氣品質與熱舒適等議題，顯示通風、熱環境與空氣品質本來就是工程設計中需要系統化驗證的重要項目。（<a href="https://www.ashrae.org/technical-resources/bookstore/ashrae-design-guides" target="_blank" rel="noopener noreferrer">ASHRAE Design Guides</a>、<a href="https://www.ashrae.org/technical-resources/ashrae-standards-and-guidelines" target="_blank" rel="noopener noreferrer">ASHRAE Standards</a>）</p>
+                        <p>因此，對政府標案來說，CFD 圖表的角色可以理解為「風險前置化」與「技術視覺化」：前者幫助團隊在施工或製造前發現問題，後者則幫助評委、業主與非模擬背景主管快速理解設計價值。</p>
+
+                        <h3>七、結論：CFD 圖表能讓標案更像工程決策，而不是文字承諾</h3>
+                        <p>政府標案的競爭，常常不只是價格競爭，而是誰能把技術方案說得更清楚、更具體、更可信。公共工程委員會的最有利標評選制度，本身就允許機關就技術、品質、功能、管理、價格與其他採購效益相關事項設定評選項目，並要求評選項目應與採購目的、最有利標目的及分辨廠商差異有關。</p>
+                        <p>CFD 圖表正好可以補上這個缺口。它能把「設計理念」轉成「速度場、溫度場、壓力場與量化指標」，把「我們認為有效」轉成「模擬結果顯示改善方向」，讓標案文件更容易被理解、比較與審查。</p>
+
+                        <div class="article-cta">
+                            <p class="text-[var(--ink)] font-semibold text-sm">如果您的工程標案涉及廠房通風、排煙、熱環境、管路壓降、洗滌塔、RTO、集塵設備或其他流場 / 熱傳問題，NexusCFD 可協助將 CFD 模擬結果整理為投標書、服務建議書、審查簡報與技術報告可直接使用的圖表與文字說明。</p>
+                            <p class="text-[var(--muted)] text-sm">您不需要一開始就準備完整 3D 圖面；只要提供初步尺寸、操作條件、風量、溫度、壓力或現場問題描述，即可先進行初步技術評估。</p>
+                        </div>
+
+                        <div class="article-tags" aria-label="文章標籤">
+                            <span class="article-tag-pill">政府標案</span>
+                            <span class="article-tag-pill">CFD模擬</span>
+                            <span class="article-tag-pill">工程標案</span>
+                            <span class="article-tag-pill">流場分析</span>
+                            <span class="article-tag-pill">熱傳模擬</span>
+                            <span class="article-tag-pill">排煙模擬</span>
+                            <span class="article-tag-pill">通風分析</span>
+                            <span class="article-tag-pill">壓降分析</span>
+                            <span class="article-tag-pill">工程顧問</span>
+                            <span class="article-tag-pill">服務建議書</span>
+                        </div>
+                            </div>
+                        </div>
+                    </details>
+                </article>
+
+                <article id="article-2" class="article-card article-card--published">
+                    <details class="article-details">
+                        <summary class="article-toggle">
+                            <div class="article-toggle-main">
+                                <span class="article-tag article-tag--ind" data-i18n="a2.tag">傳產</span>
+                                <span class="article-toggle-title" data-i18n="a2.title">傳產設備開模前，如何用 CFD 降低試錯？</span>
+                                <span class="article-toggle-excerpt" data-i18n="a2.excerpt">開模一次可能要幾十萬到數百萬，打樣動輒數週到數月。真正昂貴的往往不是設計本身，而是問題出現在模具已開、零件已加工、交期已排定之後。在 CAD 階段先用 CFD 看流場、熱場與壓降，能把試錯成本壓到最低。</span>
+                            </div>
+                            <span class="article-toggle-aside" aria-hidden="true">
+                                <span class="article-expand-label" data-i18n="expand">展開全文</span>
+                                <span class="article-chevron"><i class="fa-solid fa-chevron-down"></i></span>
+                            </span>
+                        </summary>
+                        <div class="article-panel-inner">
+                            <div class="article-body">
+                        <h3>開模與打樣成本高，為什麼問題總是在最後才出現？</h3>
+                        <p>許多傳產設備的開發流程都很類似：設計 → 出圖 → 開模 → 組裝 → 試車 → 發現問題 → 修改 → 重新打樣。</p>
+                        <p>真正昂貴的，通常不是設計本身，而是當模具已經開下去、零件已經加工完成、設備已經組裝完成、客戶驗收時間也已經排定時，才發現熱氣排不出去、風量不均、壓降過高、局部高溫、乾燥效率不足，或集塵效果不佳。</p>
+                        <p>此時往往需要重新修改結構、重製零件，甚至整套系統重做。最終損失的不只是成本，更是交期與客戶信任。</p>
+
+                        <h3>為什麼經驗豐富的工程師仍然會踩雷？</h3>
+                        <p>很多設備問題，不是工程師能力不足，而是流場與熱傳本來就看不見。經驗可以判斷大方向，但很難在開模前精準預判「角落會不會滯熱」、「風刀兩端會不會變弱」、「集塵系統會不會局部回流」。</p>
+
+                        <div class="case-block">
+                            <h4>案例一：高溫設備</h4>
+                            <p>設計時認為：有排風扇就能散熱。</p>
+                            <p>實際運轉後：熱氣在角落形成滯留區。</p>
+                            <p>結果常是電控箱過熱、軸承壽命下降、感測器誤動作。</p>
+                        </div>
+                        <div class="case-block">
+                            <h4>案例二：風刀設備</h4>
+                            <p>設計時認為：入口風壓足夠。</p>
+                            <p>實際測試後：風刀兩端風速明顯下降。</p>
+                            <p>造成吹乾不均、耗氣量增加，客戶抱怨品質不穩定。</p>
+                        </div>
+                        <div class="case-block">
+                            <h4>案例三：集塵設備</h4>
+                            <p>設計時認為：總風量符合規格。</p>
+                            <p>實際運轉後：局部回流與二次揚塵。</p>
+                            <p>結果是集塵效率下降、壓降超標、耗能增加。</p>
+                        </div>
+
+                        <h3>CFD 在設備開發中的角色是什麼？</h3>
+                        <p>CFD（Computational Fluid Dynamics，計算流體力學）可以簡單理解成：在設備還沒做出來之前，先在電腦裡讓它運轉一次。</p>
+                        <p>透過數值模擬，可以提前看見氣流流向、熱氣累積、壓力分布、流量分配、粒子軌跡與溫度場。原本看不見的問題，有機會在 CAD 階段就被發現。</p>
+
+                        <h3>CFD 可以提前找出哪些問題？</h3>
+                        <p><strong class="text-[var(--ink)]">1. 流場死角</strong></p>
+                        <p>常見於風管、烘乾、排氣與廠房通風設備。可以看到哪裡沒有氣流、哪裡形成回流、哪裡風速不足。</p>
+                        <p><strong class="text-[var(--ink)]">2. 壓降過高</strong></p>
+                        <p>許多設備問題看起來像「風機選太小」，真正原因往往是流道設計不合理。CFD 可以找出彎頭損失、收縮擴張損失、流道瓶頸與壓力損失來源。</p>
+                        <p><strong class="text-[var(--ink)]">3. 熱點問題</strong></p>
+                        <p>常見於烘烤設備、電控箱、加熱設備與散熱系統。可分析最高溫度、溫度均勻性、熱點位置與熱氣路徑，避免運轉後才出現高溫故障。</p>
+                        <p><strong class="text-[var(--ink)]">4. 流量分配不均</strong></p>
+                        <p>常見於多支管、集塵系統、洗滌塔與熱交換器。可提前判斷哪一路流量過大、哪一路不足，避免現場反覆調整風門。</p>
+
+                        <h3>為什麼 CFD 比開模後測試便宜？</h3>
+                        <p>很多人會說：「反正最後都要測試。」這句話沒有錯。但 CFD 的價值不是取代測試，而是把測試次數降到最低。</p>
+
+                        <div class="flow-compare">
+                            <div class="flow-box flow-box--bad">
+                                <h4>傳統方式</h4>
+                                <ol>
+                                    <li>設計 A → 開模 → 測試失敗</li>
+                                    <li>修改為設計 B → 加工 → 再測</li>
+                                    <li>再改設計 C → 再測一次</li>
+                                </ol>
+                            </div>
+                            <div class="flow-box flow-box--good">
+                                <h4>CFD 輔助方式</h4>
+                                <ol>
+                                    <li>設計 A → CAD 建模 → CFD 模擬</li>
+                                    <li>同時比較 A / B / C 方案</li>
+                                    <li>先淘汰差的，只打樣最佳方案</li>
+                                </ol>
+                            </div>
+                        </div>
+                        <p>原本可能需要三次打樣，有機會縮成一次。花幾天找出設計問題，通常比花幾個月重工便宜得多。</p>
+
+                        <h3>哪些傳產設備特別適合 CFD？</h3>
+                        <div class="equip-grid">
+                            <div class="equip-item">
+                                <strong>環保設備</strong>
+                                <span>洗滌塔、Scrubber、RTO、集塵設備、Cyclone</span>
+                            </div>
+                            <div class="equip-item">
+                                <strong>熱設備</strong>
+                                <span>工業爐、烘乾設備、烤箱、熱交換器</span>
+                            </div>
+                            <div class="equip-item">
+                                <strong>通風設備</strong>
+                                <span>排風系統、空調系統、廠房通風</span>
+                            </div>
+                            <div class="equip-item">
+                                <strong>自動化設備</strong>
+                                <span>風刀、清洗設備、乾燥設備、輸送設備</span>
+                            </div>
+                            <div class="equip-item">
+                                <strong>管路設備</strong>
+                                <span>分流器、集流器、多支管系統、冷卻系統</span>
+                            </div>
+                        </div>
+
+                        <h3>什麼時候做 CFD 最划算？</h3>
+                        <p>很多企業會等到設備出問題才找 CFD，但這個階段通常也是成本最高的時候。比較划算的時機是：</p>
+                        <ul class="timing-list">
+                            <li>
+                                <span class="timing-badge">設計初期</span>
+                                <span>只有 CAD、還沒開模，修改成本最低。</span>
+                            </li>
+                            <li>
+                                <span class="timing-badge">報價前</span>
+                                <span>想比較不同方案時，最能把技術差異講清楚。</span>
+                            </li>
+                            <li>
+                                <span class="timing-badge">標案階段</span>
+                                <span>需要技術背書時，最容易提高說服力。</span>
+                            </li>
+                            <li>
+                                <span class="timing-badge">打樣前</span>
+                                <span>最後確認風險，最能避免重工。</span>
+                            </li>
+                        </ul>
+
+                        <h3>結論</h3>
+                        <p>開模與打樣最大的成本，不一定是模具費，而是<strong class="text-[var(--ink)]">發現問題太晚</strong>。</p>
+                        <p>CFD 的價值不是產生漂亮圖片，而是在設備還停留在 CAD 階段時，就提前驗證流場、熱場、壓降、流量分配與微粒路徑，讓工程團隊能在最便宜的時間點修改設計，而不是等設備做出來之後才開始試錯。</p>
+
+                        <div class="article-cta">
+                            <p class="text-[var(--ink)] font-semibold text-sm">您的設備是否有以下問題？</p>
+                            <ul>
+                                <li>熱氣排不出去</li>
+                                <li>壓降過高</li>
+                                <li>風量不均</li>
+                                <li>烘乾效率不足</li>
+                                <li>集塵效果不佳</li>
+                                <li>開模前想先確認風險</li>
+                            </ul>
+                            <p class="text-[var(--muted)] text-sm">歡迎提供設備照片、2D 圖或操作條件。NexusCFD 可協助於 CAD 階段進行流場、熱場與壓降分析，提前發現設計瓶頸，降低開模與打樣的試錯成本。</p>
+                        </div>
+
+                        <div class="article-tags" aria-label="文章標籤">
+                            <span class="article-tag-pill">傳產設備</span>
+                            <span class="article-tag-pill">開模前驗證</span>
+                            <span class="article-tag-pill">CFD模擬</span>
+                            <span class="article-tag-pill">降低試錯</span>
+                            <span class="article-tag-pill">流場分析</span>
+                            <span class="article-tag-pill">熱傳模擬</span>
+                            <span class="article-tag-pill">壓降分析</span>
+                            <span class="article-tag-pill">風刀</span>
+                            <span class="article-tag-pill">集塵設備</span>
+                            <span class="article-tag-pill">設備開發</span>
+                        </div>
+                            </div>
+                        </div>
+                    </details>
+                </article>
+
+                <article id="article-3" class="article-card">
+                    <span class="article-tag article-tag--env" data-i18n="a3.tag">環保</span>
+                    <h2 class="font-display text-lg sm:text-xl font-semibold mt-3 mb-2 text-[var(--ink)]" data-i18n="a3.title">洗滌塔氣液混合不均，CFD 可以看什麼？</h2>
+                    <p class="text-[var(--muted)] text-sm leading-relaxed" data-i18n="a3.excerpt">噴淋覆蓋率、填料區氣液分布、局部乾區與液滴夾帶，皆可透過多相流 CFD 量化。找出混合不均的根因，比單靠經驗調整噴嘴更精準。</p>
+                    <p class="coming-soon" data-i18n="comingSoon">全文撰寫中，敬請期待</p>
+                </article>
+
+                <article id="article-4" class="article-card">
+                    <span class="article-tag article-tag--env" data-i18n="a4.tag">環保</span>
+                    <h2 class="font-display text-lg sm:text-xl font-semibold mt-3 mb-2 text-[var(--ink)]" data-i18n="a4.title">Cyclone 為什麼會產生二次揚塵？</h2>
+                    <p class="text-[var(--muted)] text-sm leading-relaxed" data-i18n="a4.excerpt">入口速度過高、排灰口回捲、出口下游低壓區等因素，都可能導致已分離微粒重新進入主氣流。CFD 可視化渦核結構與濃度場，定位二次揚塵機制。</p>
+                    <p class="coming-soon" data-i18n="comingSoon">全文撰寫中，敬請期待</p>
+                </article>
+
+                <article id="article-5" class="article-card">
+                    <span class="article-tag article-tag--semi" data-i18n="a5.tag">半導體</span>
+                    <h2 class="font-display text-lg sm:text-xl font-semibold mt-3 mb-2 text-[var(--ink)]" data-i18n="a5.title">Prober Thermal Chuck 為什麼會發生 Undershoot？</h2>
+                    <p class="text-[var(--muted)] text-sm leading-relaxed" data-i18n="a5.excerpt">高功率測試下，Chuck 熱容量、接觸熱阻與 PID 控制延遲相互耦合。CHT 模型搭配 Co-Simulation 可在實機調試前預測 Overshoot / Undershoot 行為。</p>
+                    <p class="coming-soon" data-i18n="comingSoon">全文撰寫中，敬請期待</p>
+                </article>
+
+                <article id="article-6" class="article-card">
+                    <span class="article-tag article-tag--ind" data-i18n="a6.tag">設備</span>
+                    <h2 class="font-display text-lg sm:text-xl font-semibold mt-3 mb-2 text-[var(--ink)]" data-i18n="a6.title">風刀出風不均的三個常見原因</h2>
+                    <p class="text-[var(--muted)] text-sm leading-relaxed" data-i18n="a6.excerpt">進氣腔壓力分布不均、狹縫幾何公差、Coandă 導流角度設計不當，是 Air Knife 出風不均的三大主因。CFD 可逐一排除並最佳化幾何。</p>
+                    <p class="coming-soon" data-i18n="comingSoon">全文撰寫中，敬請期待</p>
+                </article>
+
+                <article id="article-7" class="article-card">
+                    <span class="article-tag article-tag--semi" data-i18n="a7.tag">散熱</span>
+                    <h2 class="font-display text-lg sm:text-xl font-semibold mt-3 mb-2 text-[var(--ink)]" data-i18n="a7.title">液冷冷板設計要看哪些 CFD 指標？</h2>
+                    <p class="text-[var(--muted)] text-sm leading-relaxed" data-i18n="a7.excerpt">流道壓降、冷卻液溫升、壁面均溫性、Hot Spot 局部熱阻與流道分配均勻度，是 Cold Plate CHT 分析的核心 KPI，直接影響散熱餘裕與幫浦選型。</p>
+                    <p class="coming-soon" data-i18n="comingSoon">全文撰寫中，敬請期待</p>
+                </article>
+
+                <article id="article-8" class="article-card">
+                    <span class="article-tag article-tag--ind" data-i18n="a8.tag">管路</span>
+                    <h2 class="font-display text-lg sm:text-xl font-semibold mt-3 mb-2 text-[var(--ink)]" data-i18n="a8.title">管路壓降過高如何用 CFD 找瓶頸？</h2>
+                    <p class="text-[var(--muted)] text-sm leading-relaxed" data-i18n="a8.excerpt">彎頭、縮擴段、閥件與分支匯流是常見壓降來源。CFD 壓力場與速度剖面可量化各段貢獻，優先改善 ROI 最高的幾何段，而非全面加大管徑。</p>
+                    <p class="coming-soon" data-i18n="comingSoon">全文撰寫中，敬請期待</p>
+                </article>
+            </div>
+
+            <div class="mt-14 p-8 md:p-10 text-center text-white" style="background: linear-gradient(145deg, var(--brand) 0%, #0c1a2e 100%); border-radius: 0.35rem;">
+                <h2 class="font-display text-xl sm:text-2xl font-semibold mb-3" data-i18n="cta.title">有相關技術問題想討論？</h2>
+                <p class="text-blue-100/85 mb-6 text-sm" data-i18n="cta.desc">歡迎提供初步圖面與操作條件，我們可協助判斷是否適合 CFD 分析。</p>
+                <a href="index.html#diagnostic" class="btn-line">
+                    <i class="fab fa-line text-xl"></i><span data-i18n="cta.btn">預約免費技術診斷</span>
+                </a>
+            </div>
+        </div>
+    </main>
+
+    <footer class="border-t border-[var(--border)] py-8 text-center text-sm text-[var(--muted)]">
+        <p data-i18n="footer.copy">&copy; 2026 NexusCFD 數位工程模擬顧問. All rights reserved.</p>
+    </footer>
+
+    <script>
+        const translations = {
+            zh: {
+                'nav.cases': '案例研究',
+                'nav.contact': '加 LINE 諮詢',
+                'back': '← 返回首頁',
+                'page.title': '技術文章',
+                'page.subtitle': '以短文說明 CFD 如何協助工程決策、降低試錯成本。「政府標案 CFD 圖表」「傳產設備開模前驗證」已上線，其餘陸續更新中。',
+                'page.hint': '點擊文章標題即可展開或收合全文',
+                'expand': '展開全文',
+                'collapse': '收合文章',
+                'comingSoon': '全文撰寫中，敬請期待',
+                'a1.tag': '標案', 'a1.title': '政府標案為什麼需要 CFD 圖表？',
+                'a1.excerpt': '政府標案不只比價格，也重視技術可行性、品質、安全性、功能效益與成本合理性。CFD 圖表能將看不見的流場、熱場、壓降與排煙路徑轉化為可視化工程證據，協助投標文件與審查簡報更具說服力。',
+                'a2.tag': '傳產', 'a2.title': '傳產設備開模前，如何用 CFD 降低試錯？',
+                'a2.excerpt': '開模一次可能要幾十萬到數百萬，打樣動輒數週到數月。真正昂貴的往往不是設計本身，而是問題出現在模具已開、零件已加工、交期已排定之後。在 CAD 階段先用 CFD 看流場、熱場與壓降，能把試錯成本壓到最低。',
+                'a3.tag': '環保', 'a3.title': '洗滌塔氣液混合不均，CFD 可以看什麼？',
+                'a3.excerpt': '噴淋覆蓋率、填料區氣液分布、局部乾區與液滴夾帶，皆可透過多相流 CFD 量化。找出混合不均的根因，比單靠經驗調整噴嘴更精準。',
+                'a4.tag': '環保', 'a4.title': 'Cyclone 為什麼會產生二次揚塵？',
+                'a4.excerpt': '入口速度過高、排灰口回捲、出口下游低壓區等因素，都可能導致已分離微粒重新進入主氣流。CFD 可視化渦核結構與濃度場，定位二次揚塵機制。',
+                'a5.tag': '半導體', 'a5.title': 'Prober Thermal Chuck 為什麼會發生 Undershoot？',
+                'a5.excerpt': '高功率測試下，Chuck 熱容量、接觸熱阻與 PID 控制延遲相互耦合。CHT 模型搭配 Co-Simulation 可在實機調試前預測 Overshoot / Undershoot 行為。',
+                'a6.tag': '設備', 'a6.title': '風刀出風不均的三個常見原因',
+                'a6.excerpt': '進氣腔壓力分布不均、狹縫幾何公差、Coandă 導流角度設計不當，是 Air Knife 出風不均的三大主因。CFD 可逐一排除並最佳化幾何。',
+                'a7.tag': '散熱', 'a7.title': '液冷冷板設計要看哪些 CFD 指標？',
+                'a7.excerpt': '流道壓降、冷卻液溫升、壁面均溫性、Hot Spot 局部熱阻與流道分配均勻度，是 Cold Plate CHT 分析的核心 KPI，直接影響散熱餘裕與幫浦選型。',
+                'a8.tag': '管路', 'a8.title': '管路壓降過高如何用 CFD 找瓶頸？',
+                'a8.excerpt': '彎頭、縮擴段、閥件與分支匯流是常見壓降來源。CFD 壓力場與速度剖面可量化各段貢獻，優先改善 ROI 最高的幾何段，而非全面加大管徑。',
+                'cta.title': '有相關技術問題想討論？',
+                'cta.desc': '歡迎提供初步圖面與操作條件，我們可協助判斷是否適合 CFD 分析。',
+                'cta.btn': '預約免費技術診斷',
+                'footer.copy': '© 2026 NexusCFD 數位工程模擬顧問. All rights reserved.'
+            },
+            en: {
+                'nav.cases': 'Case Studies',
+                'nav.contact': 'Chat on LINE',
+                'back': '← Back to Home',
+                'page.title': 'Technical Articles',
+                'page.subtitle': 'Short articles on how CFD supports engineering decisions and reduces trial-and-error. Articles on government bid CFD charts and pre-tooling validation are now live; more coming soon.',
+                'page.hint': 'Click a title to expand or collapse the full article',
+                'expand': 'Read more',
+                'collapse': 'Collapse',
+                'comingSoon': 'Full article coming soon',
+                'a1.tag': 'Bids', 'a1.title': 'Why Do Government Bids Need CFD Charts?',
+                'a1.excerpt': 'Government bids weigh more than price—technical feasibility, quality, safety, functional benefit, and cost-effectiveness matter. CFD charts turn invisible flow, thermal, pressure-drop, and smoke paths into visual engineering evidence for proposals and review decks.',
+                'a2.tag': 'Industry', 'a2.title': 'How CFD Reduces Trial-and-Error Before Tooling?',
+                'a2.excerpt': 'Tooling can cost hundreds of thousands to millions; prototypes take weeks or months. The real expense is discovering problems after molds are cut, parts are machined, and delivery dates are locked. CFD in the CAD stage finds flow, thermal, and pressure-drop risks before costly rework.',
+                'a3.tag': 'Environmental', 'a3.title': 'What Can CFD Reveal in Scrubber Maldistribution?',
+                'a3.excerpt': 'Spray coverage, packing gas-liquid distribution, dry zones, and droplet entrainment can all be quantified with multiphase CFD — more precise than nozzle tuning by experience alone.',
+                'a4.tag': 'Environmental', 'a4.title': 'Why Do Cyclones Produce Re-entrainment?',
+                'a4.excerpt': 'Excessive inlet velocity, hopper recirculation, and downstream low-pressure zones can reintroduce separated particles. CFD visualizes vortex cores and concentration fields to pinpoint re-entrainment mechanisms.',
+                'a5.tag': 'Semiconductor', 'a5.title': 'Why Does Prober Thermal Chuck Undershoot?',
+                'a5.excerpt': 'Under high-power testing, chuck thermal mass, contact resistance, and PID delay are coupled. CHT models with co-simulation predict overshoot/undershoot before physical commissioning.',
+                'a6.tag': 'Equipment', 'a6.title': 'Three Common Causes of Air Knife Non-Uniformity',
+                'a6.excerpt': 'Uneven plenum pressure, slot geometry tolerance, and Coandă guide angle design are the top three causes. CFD isolates each factor and optimizes geometry systematically.',
+                'a7.tag': 'Cooling', 'a7.title': 'Which CFD Metrics Matter for Cold Plate Design?',
+                'a7.excerpt': 'Channel pressure drop, coolant temperature rise, wall uniformity, local hot-spot thermal resistance, and flow distribution are core Cold Plate CHT KPIs affecting thermal margin and pump selection.',
+                'a8.tag': 'Piping', 'a8.title': 'How CFD Finds Bottlenecks in High Pressure-Drop Piping?',
+                'a8.excerpt': 'Elbows, expansions/contractions, valves, and branch junctions are common sources. CFD pressure fields and velocity profiles quantify each segment\'s contribution for targeted improvement.',
+                'cta.title': 'Have a Related Technical Question?',
+                'cta.desc': 'Share preliminary drawings and operating conditions — we can assess CFD suitability.',
+                'cta.btn': 'Book Free Technical Assessment',
+                'footer.copy': '© 2026 NexusCFD Digital Engineering Simulation. All rights reserved.'
+            }
+        };
+
+        let currentLang = localStorage.getItem('nexuscfd-lang') || 'zh';
+
+        function setLanguage(lang) {
+            if (!translations[lang]) return;
+            currentLang = lang;
+            localStorage.setItem('nexuscfd-lang', lang);
+            document.documentElement.lang = lang === 'zh' ? 'zh-TW' : 'en';
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (key && translations[lang][key]) el.textContent = translations[lang][key];
+            });
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.lang === lang);
+            });
+            document.querySelectorAll('.article-details').forEach(details => {
+                updateExpandLabel(details);
+            });
+        }
+
+        function updateExpandLabel(details) {
+            const label = details.querySelector('.article-expand-label');
+            if (!label) return;
+            const key = details.open ? 'collapse' : 'expand';
+            label.setAttribute('data-i18n', key);
+            label.textContent = translations[currentLang][key] || label.textContent;
+        }
+
+        function initArticleAccordion() {
+            const detailsList = Array.from(document.querySelectorAll('.article-details'));
+            if (!detailsList.length) return;
+
+            detailsList.forEach(details => {
+                details.addEventListener('toggle', () => {
+                    updateExpandLabel(details);
+                    if (!details.open) return;
+
+                    detailsList.forEach(other => {
+                        if (other !== details) other.open = false;
+                    });
+
+                    const card = details.closest('.article-card');
+                    if (card && card.id) {
+                        history.replaceState(null, '', '#' + card.id);
+                        setTimeout(() => {
+                            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 50);
+                    }
+                });
+                updateExpandLabel(details);
+            });
+
+            const hash = location.hash.slice(1);
+            const target = hash ? document.getElementById(hash) : null;
+            const targetDetails = target && target.querySelector('.article-details');
+            if (targetDetails) {
+                targetDetails.open = true;
+                setTimeout(() => {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 80);
+            }
+        }
+
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+            btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
+        });
+        setLanguage(currentLang);
+        initArticleAccordion();
+    </script>
+</body>
+</html>

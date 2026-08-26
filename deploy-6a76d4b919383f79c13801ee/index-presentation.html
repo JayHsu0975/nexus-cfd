@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920">
+    <title>大型集塵設備 CFD 最佳化｜NexusCFD 案例簡報</title>
+    <link rel="icon" href="images/logo.png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
+            background: #050810;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        /* 固定 16:9 畫布，方便整頁截圖 */
+        .slide {
+            width: 1920px;
+            height: 1080px;
+            background: linear-gradient(145deg, #0a0f1a 0%, #0f172a 45%, #0a1628 100%);
+            color: #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 24px 80px rgba(0,0,0,0.55);
+        }
+
+        .slide::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 48px 48px;
+            pointer-events: none;
+            opacity: 0.5;
+        }
+
+        .glow {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(100px);
+            pointer-events: none;
+        }
+        .glow-1 { width: 500px; height: 500px; background: rgba(26,107,186,0.15); top: -120px; right: 200px; }
+        .glow-2 { width: 400px; height: 400px; background: rgba(56,189,248,0.08); bottom: 80px; left: -80px; }
+
+        /* ── 頂部標題區 ── */
+        .header {
+            position: relative;
+            z-index: 2;
+            padding: 28px 48px 20px;
+            border-bottom: 1px solid rgba(51,65,85,0.5);
+            display: flex;
+            align-items: flex-start;
+            gap: 28px;
+        }
+
+        .logo-wrap {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .logo-wrap img {
+            height: 52px;
+            width: auto;
+        }
+
+        .logo-text {
+            font-size: 15px;
+            font-weight: 700;
+            color: #94a3b8;
+            letter-spacing: 0.04em;
+        }
+
+        .header-content { flex: 1; }
+
+        .header-badge {
+            display: inline-block;
+            font-size: 15px;
+            font-weight: 600;
+            color: #38bdf8;
+            background: rgba(56,189,248,0.1);
+            border: 1px solid rgba(56,189,248,0.25);
+            padding: 6px 16px;
+            border-radius: 999px;
+            margin-bottom: 10px;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            font-weight: 900;
+            line-height: 1.25;
+            color: #f8fafc;
+            letter-spacing: -0.02em;
+            margin-bottom: 10px;
+        }
+
+        .header-tech {
+            font-size: 17px;
+            color: #94a3b8;
+            line-height: 1.55;
+        }
+
+        .header-tech strong {
+            color: #cbd5e1;
+            font-weight: 600;
+        }
+
+        .header-tech span {
+            color: #475569;
+            margin: 0 8px;
+        }
+
+        /* ── 主體兩欄 ── */
+        .main {
+            position: relative;
+            z-index: 2;
+            flex: 1;
+            display: grid;
+            grid-template-columns: 36% 64%;
+            gap: 0;
+            min-height: 0;
+            padding: 0 48px;
+        }
+
+        /* 左欄 */
+        .left-col {
+            padding: 12px 24px 10px 0;
+            border-right: 1px solid rgba(51,65,85,0.4);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow: hidden;
+        }
+
+        .block {
+            background: rgba(15,23,42,0.55);
+            border: 1px solid rgba(51,65,85,0.45);
+            border-radius: 14px;
+            padding: 14px 16px;
+        }
+
+        .block-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 19px;
+            font-weight: 800;
+            color: #f1f5f9;
+            margin-bottom: 12px;
+        }
+
+        .block-title .icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 17px;
+            flex-shrink: 0;
+        }
+
+        .block-title .icon--pain { background: rgba(248,113,113,0.15); color: #f87171; }
+        .block-title .icon--value { background: rgba(52,211,153,0.15); color: #34d399; }
+
+        .item-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .item-list li {
+            font-size: 15.5px;
+            line-height: 1.48;
+            color: #94a3b8;
+            padding-left: 18px;
+            position: relative;
+        }
+
+        .item-list li::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            top: 0.52em;
+        }
+
+        .item-list--pain li::before { background: #f87171; box-shadow: 0 0 6px rgba(248,113,113,0.5); }
+        .item-list--value li::before { background: #34d399; box-shadow: 0 0 6px rgba(52,211,153,0.5); }
+
+        .item-list li strong {
+            color: #e2e8f0;
+            font-weight: 700;
+        }
+
+        .block-title .icon--result { background: rgba(56,189,248,0.15); color: #38bdf8; }
+
+        .item-list--result li::before { background: #38bdf8; box-shadow: 0 0 6px rgba(56,189,248,0.5); }
+
+        .metric-row {
+            display: flex;
+            gap: 12px;
+            margin-top: 4px;
+        }
+
+        .metric-tag {
+            display: inline-flex;
+            align-items: center;
+            font-size: 15px;
+            font-weight: 700;
+            color: #fbbf24;
+            background: rgba(251,191,36,0.1);
+            border: 1px solid rgba(251,191,36,0.25);
+            padding: 5px 12px;
+            border-radius: 8px;
+        }
+
+        /* 右欄：雙圖並排 */
+        .right-col {
+            padding: 14px 0 10px 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            min-height: 0;
+        }
+
+        .figure {
+            display: flex;
+            flex-direction: column;
+            background: rgba(15,23,42,0.4);
+            border: 1px solid rgba(51,65,85,0.4);
+            border-radius: 12px;
+            padding: 8px 10px 10px;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .figure-img {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #0f172a;
+            border-radius: 8px;
+            border: 1px solid rgba(51,65,85,0.3);
+            padding: 6px;
+        }
+
+        .figure-img--light {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            padding: 8px;
+        }
+
+        /* 保持原始比例，不拉伸變形 */
+        .figure-img img {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            object-position: center;
+            display: block;
+        }
+
+        .figure-caption {
+            flex-shrink: 0;
+            padding: 8px 2px 0;
+        }
+
+        .figure-caption-head {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            margin-bottom: 4px;
+            flex-wrap: wrap;
+        }
+
+        .figure-num {
+            font-size: 14px;
+            font-weight: 700;
+            color: #38bdf8;
+            white-space: nowrap;
+        }
+
+        .figure-caption h3 {
+            font-size: 17px;
+            font-weight: 800;
+            color: #f1f5f9;
+            line-height: 1.3;
+        }
+
+        .figure-caption p {
+            font-size: 15px;
+            line-height: 1.45;
+            color: #94a3b8;
+            padding-left: 2px;
+        }
+
+        .figure-caption p em {
+            color: #cbd5e1;
+            font-style: normal;
+            font-weight: 600;
+        }
+
+        /* ── 底部 CTA ── */
+        .footer {
+            position: relative;
+            z-index: 2;
+            padding: 14px 48px;
+            background: linear-gradient(90deg, rgba(11,62,112,0.85) 0%, rgba(10,22,40,0.9) 100%);
+            border-top: 1px solid rgba(56,189,248,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+        }
+
+        .footer-brand {
+            font-size: 18px;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+
+        .footer-brand span {
+            display: block;
+            font-size: 15px;
+            font-weight: 500;
+            color: #7dd3fc;
+            margin-top: 4px;
+        }
+
+        .footer-contact {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            font-size: 16px;
+            color: #cbd5e1;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .footer-contact a {
+            color: #38bdf8;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .footer-contact a:hover { text-decoration: underline; }
+
+        .footer-divider {
+            width: 1px;
+            height: 28px;
+            background: rgba(148,163,184,0.3);
+        }
+
+        .footer-line {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(0,185,0,0.15);
+            border: 1px solid rgba(0,185,0,0.35);
+            color: #4ade80;
+            padding: 7px 16px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 15px;
+        }
+
+        @media print {
+            body { padding: 0; background: #0a0f1a; }
+            .slide { box-shadow: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="slide">
+    <div class="glow glow-1"></div>
+    <div class="glow glow-2"></div>
+
+    <!-- 標題區 -->
+    <header class="header">
+        <div class="logo-wrap">
+            <img src="images/logo.png" alt="NexusCFD">
+            <div class="logo-text">NexusCFD</div>
+        </div>
+        <div class="header-content">
+            <div class="header-badge">工程案例簡報 · CFD 流場驗證</div>
+            <h1>【大型集塵設備 CFD 最佳化】高濃度氣固分離器流場診斷與效能升級</h1>
+            <p class="header-tech">
+                <strong>核心技術：</strong>Eulerian-Eulerian 多相流模型
+                <span>｜</span>
+                多面體網格邊界層控制
+                <span>｜</span>
+                幾何氣動力優化
+            </p>
+        </div>
+    </header>
+
+    <!-- 主體 -->
+    <div class="main">
+        <!-- 左側 40% -->
+        <div class="left-col">
+            <div class="block">
+                <div class="block-title">
+                    <div class="icon icon--pain">⚠</div>
+                    專案挑戰與工程痛點
+                </div>
+                <ul class="item-list item-list--pain">
+                    <li><strong>模擬方法侷限：</strong>傳統 DPM 粒子追蹤忽略體積效應，高濃度粉塵工況與現場落差大。</li>
+                    <li><strong>二次揚塵隱患：</strong>機體空間緊湊，氣流回捲使已沉降粉塵再度揚起。</li>
+                    <li><strong>超細微粒門檻：</strong>無濾材設計下，2.5 μm 離心分離為關鍵技術瓶頸。</li>
+                </ul>
+            </div>
+
+            <div class="block">
+                <div class="block-title">
+                    <div class="icon icon--value">✓</div>
+                    解決方案與商業價值
+                </div>
+                <ul class="item-list item-list--value">
+                    <li><strong>兩相流精準建模：</strong>導入 Eulerian-Eulerian 連續介質模型，還原工業級高濃度氣固分離行為。</li>
+                    <li><strong>幾何氣動力優化：</strong>調整管身比例，延伸自然渦流至集塵區，消除回流死角。</li>
+                    <li><strong>開模前數位驗證：</strong>以 CFD 取代試錯開模，縮短研發週期、降低實機測試成本。</li>
+                </ul>
+            </div>
+
+            <div class="block">
+                <div class="block-title">
+                    <div class="icon icon--result">◎</div>
+                    量化驗證成果
+                </div>
+                <ul class="item-list item-list--result">
+                    <li><strong>2.5 μm 微粒：</strong>全進氣流量區間分離效率穩定 ≥ 90%，峰值突破 95%。</li>
+                    <li><strong>模型可信度：</strong>兩相流結果優於傳統 DPM，更貼近高濃度粉塵物理實態。</li>
+                </ul>
+                <div class="metric-row">
+                    <span class="metric-tag">捕獲率 90–95%+</span>
+                    <span class="metric-tag">適用高速工況</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右側 60% -->
+        <div class="right-col">
+            <figure class="figure">
+                <div class="figure-img figure-img--light">
+                    <img src="images/dust-collector-mesh.png" alt="高精度多面體網格展示">
+                </div>
+                <figcaption class="figure-caption">
+                    <div class="figure-caption-head">
+                        <span class="figure-num">圖一</span>
+                        <h3>高精度多面體網格 (Polyhedral Mesh)</h3>
+                    </div>
+                    <p>3 層邊界層網格控制，捕捉近壁速度梯度，確保強旋流下數值收斂穩定。</p>
+                </figcaption>
+            </figure>
+
+            <figure class="figure">
+                <div class="figure-img figure-img--light">
+                    <img src="images/dust-collector-flow-compare.png" alt="原始設計與新設計流場壓力對比">
+                </div>
+                <figcaption class="figure-caption">
+                    <div class="figure-caption-head">
+                        <span class="figure-num">圖二</span>
+                        <h3>幾何微調與自然渦流延伸</h3>
+                    </div>
+                    <p>增加壓力差異，渦流向下延伸至集塵桶，增強壁面下壓速度，解決粉塵回捲。</p>
+                </figcaption>
+            </figure>
+        </div>
+    </div>
+
+    <!-- 底部 CTA -->
+    <footer class="footer">
+        <div class="footer-brand">
+            NexusCFD 數位工程模擬顧問
+            <span>提供專案制流場驗證與技術陪跑服務</span>
+        </div>
+        <div class="footer-contact">
+            <span>技術負責人：<strong>許凱捷</strong></span>
+            <div class="footer-divider"></div>
+            <span>官方網站：<a href="https://nexuscfd.org/" target="_blank" rel="noopener">nexuscfd.org</a></span>
+            <div class="footer-divider"></div>
+            <span class="footer-line">LINE 專案洽詢 @039mimrn</span>
+        </div>
+    </footer>
+</div>
+
+</body>
+</html>
