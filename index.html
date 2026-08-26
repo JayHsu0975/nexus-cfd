@@ -552,7 +552,7 @@
                 aria-label="NexusCFD simulation demo video"
                 data-i18n-aria="hero.videoAria"
             >
-                <source src="videos/nexuscfd.mp4" type="video/mp4">
+                <source src="videos/nexuscfd.mp4?v=20260826" type="video/mp4">
             </video>
         </div>
         <div class="hero-overlay" aria-hidden="true"></div>
@@ -1393,9 +1393,11 @@
                     heroVideo.setAttribute('muted', '');
                     heroVideo.playsInline = true;
                     const playPromise = heroVideo.play();
-                    if (playPromise && typeof playPromise.catch === 'function') {
-                        playPromise.catch(() => {
-                            // Retry once media is ready / after first user gesture
+                    if (playPromise && typeof playPromise.then === 'function') {
+                        playPromise.then(() => {
+                            // Playing successfully — drop poster so motion is visible
+                            heroVideo.removeAttribute('poster');
+                        }).catch(() => {
                             const retry = () => ensurePlay();
                             heroVideo.addEventListener('canplay', retry, { once: true });
                             document.addEventListener('pointerdown', retry, { once: true });
